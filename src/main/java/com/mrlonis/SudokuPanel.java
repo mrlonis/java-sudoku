@@ -1,0 +1,177 @@
+package com.mrlonis;
+
+import static com.mrlonis.SudokuBoard.SIZE;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.border.Border;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+
+@SuppressWarnings("serial")
+final class SudokuPanel extends JPanel {
+    private static final int CELL_SIZE = 48;
+    private static final Color INK = new Color(0x243547);
+    private static final Color BLUE = new Color(0x185A9B);
+    private static final Color SELECTED = new Color(0xE2EFFC);
+    private static final Color CONFLICT = new Color(0xFFDAD4);
+    private static final Border SELECTION_RING = BorderFactory.createLineBorder(BLUE, 2);
+    private static final Border NO_SELECTION = BorderFactory.createEmptyBorder(2, 2, 2, 2);
+
+    private final SudokuBoard board;
+    private final GridModel model = new GridModel();
+    private final JTable grid;
+    private final JLabel status = new JLabel();
+
+    SudokuPanel(SudokuBoard board) {
+        super(new BorderLayout(0, 10));
+        this.board = board;
+        setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+
+        grid = new JTable(model);
+        grid.getAccessibleContext().setAccessibleName("Sudoku grid");
+        grid.setCellSelectionEnabled(true);
+        grid.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        grid.setRowHeight(CELL_SIZE);
+        grid.setPreferredSize(new Dimension(SIZE * CELL_SIZE, SIZE * CELL_SIZE));
+        grid.setIntercellSpacing(new Dimension(0, 0));
+        grid.setShowGrid(false);
+        grid.setDefaultRenderer(Object.class, new CellRenderer());
+        grid.changeSelection(0, 0, false, false);
+        add(grid, BorderLayout.CENTER);
+
+        JPanel digits = new JPanel(new GridLayout(1, SIZE, 3, 0));
+        for (int digit = 1; digit <= SIZE; digit++) {
+            int value = digit;
+            Runnable enter = () -> changeEntry(value);
+            digits.add(button(Integer.toString(digit), enter));
+            bind(KeyStroke.getKeyStroke(Character.forDigit(digit, 10)), enter);
+        }
+        digits.setPreferredSize(new Dimension(SIZE * CELL_SIZE, digits.getPreferredSize().height));
+        Runnable erase = () -> changeEntry(SudokuBoard.EMPTY);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), erase);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), erase);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
+        actions.add(button("Erase", erase));
+        JButton restart = button("Restart", () -> {
+            board.restart();
+            grid.changeSelection(0, 0, false, false);
+            refresh();
+        });
+        restart.setMnemonic(KeyEvent.VK_R);
+        actions.add(restart);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(status, BorderLayout.CENTER);
+        footer.add(actions, BorderLayout.LINE_END);
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.add(digits, BorderLayout.CENTER);
+        controls.add(footer, BorderLayout.PAGE_END);
+        add(controls, BorderLayout.PAGE_END);
+        refresh();
+    }
+
+    void focusGrid() {
+        grid.requestFocusInWindow();
+    }
+
+    private JButton button(String name, Runnable move) {
+        JButton button = new JButton(name);
+        button.addActionListener(event -> {
+            move.run();
+            focusGrid();
+        });
+        return button;
+    }
+
+    private void bind(KeyStroke stroke, Runnable move) {
+        grid.getInputMap().put(stroke, stroke);
+        grid.getActionMap().put(stroke, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                move.run();
+            }
+        });
+    }
+
+    private void changeEntry(int digit) {
+        int row = grid.getSelectedRow();
+        int column = grid.getSelectedColumn();
+        if (row < 0 || column < 0) {
+            return;
+        }
+        if (digit == SudokuBoard.EMPTY) {
+            board.clearCell(row, column);
+        } else {
+            board.placeDigit(row, column, digit);
+        }
+        refresh();
+    }
+
+    private void refresh() {
+        model.fireTableRowsUpdated(0, SIZE - 1);
+        status.setText(board.isComplete() ? "Puzzle solved!" : "Select a cell and enter a digit.");
+    }
+
+    private final class GridModel extends AbstractTableModel {
+        @Override
+        public int getRowCount() {
+            return SIZE;
+        }
+
+        @Override
+        public int getColumnCount() {
+            return SIZE;
+        }
+
+        @Override
+        public String getValueAt(int row, int column) {
+            int digit = board.getValue(row, column);
+            return digit == SudokuBoard.EMPTY ? "" : Integer.toString(digit);
+        }
+    }
+
+    private final class CellRenderer extends DefaultTableCellRenderer {
+        private final Font entryFont = grid.getFont().deriveFont(Font.PLAIN, 24f);
+        private final Font clueFont = entryFont.deriveFont(Font.BOLD);
+
+        CellRenderer() {
+            setHorizontalAlignment(SwingConstants.CENTER);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(
+                JTable table, Object value, boolean selected, boolean focused, int row, int column) {
+            super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            boolean clue = board.isClue(row, column);
+            setFont(clue ? clueFont : entryFont);
+            setForeground(clue ? INK : BLUE);
+            setBackground(board.hasConflict(row, column) ? CONFLICT : selected ? SELECTED : Color.WHITE);
+            Border lines = BorderFactory.createMatteBorder(
+                    row == 0 ? 3 : 0,
+                    column == 0 ? 3 : 0,
+                    (row + 1) % 3 == 0 ? 3 : 1,
+                    (column + 1) % 3 == 0 ? 3 : 1,
+                    INK);
+            setBorder(BorderFactory.createCompoundBorder(lines, selected ? SELECTION_RING : NO_SELECTION));
+            return this;
+        }
+    }
+}

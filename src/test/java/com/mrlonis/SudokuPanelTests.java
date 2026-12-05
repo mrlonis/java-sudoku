@@ -1,0 +1,183 @@
+package com.mrlonis;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class SudokuPanelTests {
+    private SudokuPanel panel;
+    private JTable grid;
+    private JLabel status;
+
+    @BeforeEach
+    void openPuzzle() throws Exception {
+        SudokuBoard board = Sudoku.loadPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            panel = new SudokuPanel(board);
+            grid = controls(JTable.class).findFirst().orElseThrow();
+            status = controls(JLabel.class).findFirst().orElseThrow();
+        });
+    }
+
+    @Test
+    void duplicateAndClueStayVisibleUntilTheirLastConflictIsFixed() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Color selected = cell(0, 0).getBackground();
+            Color plain = cell(0, 3).getBackground();
+            assertNotEquals(plain, selected);
+
+            type('7');
+            Color conflict = cell(0, 0).getBackground();
+            assertNotEquals(selected, conflict);
+            assertNotEquals(plain, conflict);
+            assertEquals(conflict, cell(0, 3).getBackground());
+            assertEquals("7", cell(0, 0).getText());
+            assertEquals("7", cell(0, 3).getText());
+            assertFalse(cell(0, 0).getFont().isBold());
+            assertTrue(cell(0, 3).getFont().isBold());
+
+            grid.changeSelection(2, 0, false, false);
+            click("7");
+            assertEquals(conflict, cell(2, 0).getBackground());
+            click("1");
+            assertEquals(selected, cell(2, 0).getBackground());
+            assertEquals(conflict, cell(0, 0).getBackground());
+            assertEquals(conflict, cell(0, 3).getBackground());
+            grid.changeSelection(0, 0, false, false);
+            type('8');
+            assertEquals(selected, cell(0, 0).getBackground());
+            assertEquals(plain, cell(0, 3).getBackground());
+            assertEquals(plain, cell(2, 0).getBackground());
+        });
+    }
+
+    @Test
+    void arrowsDigitButtonsAndEraseKeysActOnTheSelectedCell() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Color selected = cell(0, 0).getBackground();
+            press(KeyEvent.VK_RIGHT);
+            assertEquals(selected, cell(0, 1).getBackground());
+            press(KeyEvent.VK_DOWN);
+            click("4");
+            assertEquals("4", cell(1, 1).getText());
+            press(KeyEvent.VK_BACK_SPACE);
+            assertEquals("", cell(1, 1).getText());
+            type('4');
+            press(KeyEvent.VK_DELETE);
+            assertEquals("", cell(1, 1).getText());
+            press(KeyEvent.VK_LEFT);
+            press(KeyEvent.VK_UP);
+            type('8');
+            assertEquals("8", cell(0, 0).getText());
+            click("Erase");
+            assertEquals("", cell(0, 0).getText());
+
+            grid.changeSelection(0, 3, false, false);
+            click("5");
+            press(KeyEvent.VK_DELETE);
+            assertEquals("7", cell(0, 3).getText());
+        });
+    }
+
+    @Test
+    void finishingAndRestartingUpdateTheVisiblePuzzleAndStatus() throws Exception {
+        List<String> solution;
+        try (InputStream input = getClass().getResourceAsStream("/puzzles/first-puzzle-solution.txt")) {
+            assertNotNull(input);
+            solution = new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .toList();
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            List<String> original = rows();
+            String playing = status.getText();
+            for (int row = 0; row < grid.getRowCount(); row++) {
+                for (int col = 0; col < grid.getColumnCount(); col++) {
+                    if (cell(row, col).getText().isEmpty()) {
+                        assertEquals(playing, status.getText());
+                        grid.changeSelection(row, col, false, false);
+                        type(solution.get(row).charAt(col));
+                    }
+                }
+            }
+            assertEquals(solution, rows());
+            assertEquals("Puzzle solved!", status.getText());
+            click("Restart");
+            assertEquals(original, rows());
+            assertEquals(playing, status.getText());
+            assertEquals(0, grid.getSelectedRow());
+            assertEquals(0, grid.getSelectedColumn());
+        });
+    }
+
+    private List<String> rows() {
+        return IntStream.range(0, grid.getRowCount())
+                .mapToObj(row -> {
+                    StringBuilder digits = new StringBuilder();
+                    for (int col = 0; col < grid.getColumnCount(); col++) {
+                        String value = cell(row, col).getText();
+                        digits.append(value.isEmpty() ? "X" : value);
+                    }
+                    return digits.toString();
+                })
+                .toList();
+    }
+
+    private JLabel cell(int row, int column) {
+        return (JLabel) grid.prepareRenderer(grid.getCellRenderer(row, column), row, column);
+    }
+
+    private void type(char digit) {
+        key(KeyStroke.getKeyStroke(digit));
+    }
+
+    private void press(int code) {
+        key(KeyStroke.getKeyStroke(code, 0));
+    }
+
+    private void key(KeyStroke stroke) {
+        ActionListener action = grid.getActionForKeyStroke(stroke);
+        assertNotNull(action, stroke.toString());
+        action.actionPerformed(new ActionEvent(grid, ActionEvent.ACTION_PERFORMED, stroke.toString()));
+    }
+
+    private void click(String text) {
+        controls(JButton.class)
+                .filter(button -> text.equals(button.getText()))
+                .findFirst()
+                .orElseThrow()
+                .doClick(0);
+    }
+
+    private <T> Stream<T> controls(Class<T> type) {
+        return children(panel).filter(type::isInstance).map(type::cast);
+    }
+
+    private static Stream<Component> children(Container parent) {
+        return Arrays.stream(parent.getComponents())
+                .flatMap(child -> child instanceof JPanel group ? children(group) : Stream.of(child));
+    }
+}

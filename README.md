@@ -1,17 +1,28 @@
 # Java Sudoku
 
-Java Sudoku is a 2D desktop Sudoku game in early development. The repository currently contains a Maven project and a sample JUnit test. The first playable milestone is a classic 9×9 puzzle you can solve with a mouse and keyboard. See the [development plan](docs/plan.md).
+Play a classic 9×9 Sudoku puzzle in a Java Swing desktop window. The board highlights duplicate digits as you play and shows a message when you solve the puzzle. See the [development plan](docs/plan.md) for future milestones.
 
-## Set up and run the build
+## Set up
 
 Install Git, JDK 25, and Node.js with npm. The project pins the Java and Node versions in [.java-version](.java-version) and [.nvmrc](.nvmrc). The Maven Wrapper supplies Maven.
 
 ```sh
 git clone --recurse-submodules https://github.com/mrlonis/java-sudoku.git
 cd java-sudoku
-./mvnw clean verify
 ```
 
-On Windows, use `mvnw.cmd` in place of `./mvnw`. The build updates the [.hooks](.hooks) submodule, installs the Git commit hooks, runs the tests, and checks formatting. To apply formatting yourself, run `./mvnw spotless:apply` from the repository root.
+On Windows, use `mvnw.cmd` in place of `./mvnw`.
 
-The build and tests are runnable today. Game launch instructions will appear here with the first playable window.
+## Play
+
+From the repository root in a desktop session, compile and launch the game.
+
+```sh
+./mvnw compile && java -cp target/classes com.mrlonis.Sudoku
+```
+
+Click a cell or use the arrow keys to select it. Type a digit from 1 to 9 or click a digit below the grid. Press Backspace or Delete, or click **Erase**, to clear a player entry. Bold digits are fixed clues. **Restart** restores the original puzzle.
+
+## Build and test
+
+Run `./mvnw clean verify` to run the tests and check formatting. The build updates the [.hooks](.hooks) submodule and installs the Git commit hooks. To apply formatting, run `./mvnw spotless:apply` from the repository root.
