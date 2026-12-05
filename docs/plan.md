@@ -8,7 +8,9 @@ Keep the puzzle and its rules in plain Java within the existing Maven module. St
 
 Keep a duplicate entry and identify every cell that shares its digit in the same row, column, or 3×3 box. Recompute conflicts when an entry changes. A board is solved when all 81 cells are filled with digits 1–9 and all groups are conflict-free.
 
-Use a known puzzle and its solution as JUnit fixtures. Cover duplicates in each kind of group, fixing one conflict while another remains, attempting to change a clue, and filling the last empty cell. The milestone is a test that plays the puzzle to a valid finish without opening a window.
+Use the [first puzzle](../src/main/resources/puzzles/first-puzzle.txt) and its [expected solution](../src/test/resources/puzzles/first-puzzle-solution.txt) for the board tests. Each line represents a row, with `X` for an empty cell. The puzzle has 38 clues and one solution.
+
+For the first test, enter `7` in the top-left cell. The entry stays on the board and conflicts with the given `7` in row 1, column 4. Clear the entry and check that both conflict markers disappear and the clue is intact. Then cover column and box conflicts, fixing one conflict while another remains, and attempting to change a clue. Finish by filling the 43 empty cells from the expected solution and checking that the board reports completion only after the last move.
 
 ## 2. Play the same puzzle in a desktop window
 
