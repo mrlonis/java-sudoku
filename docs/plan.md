@@ -1,6 +1,6 @@
 # Java Sudoku development plan
 
-Java Sudoku is a playable 9×9 desktop game. Milestones 1–5 are complete. Milestone 6 is next.
+Java Sudoku is a playable 9×9 desktop game. Milestones 1–6 are complete. Milestone 7 is next.
 
 ## 1. Make one puzzle playable in tests
 
@@ -32,7 +32,7 @@ Check by penciling `2` and `4` into one cell, toggling off the `2`, then switchi
 
 ## 6. Undo
 
-Let players undo successive edits to the current puzzle, including placement, replacement, erasure, and pencil-mark changes. Restore the cell's prior contents and refresh matching digits, conflicts, and completion after each undo. Start a fresh undo history on Restart and New Game.
+Players can undo successive digit placements, replacements, erasures, and pencil-mark changes. Each undo restores the edited cell’s previous entry and notes, then refreshes matching digits, conflicts, and completion. The selection and pencil mode stay as the player set them. Restart and New Game start a fresh undo history.
 
 Check by placing a digit over a pair of pencil marks, erasing it, and undoing twice. The first undo should restore the digit and the second should restore both notes. Undoing the final move of a solved puzzle should return it to play.
 

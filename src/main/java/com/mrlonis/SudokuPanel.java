@@ -10,10 +10,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.StringJoiner;
 import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -48,6 +50,14 @@ final class SudokuPanel extends JPanel {
     private final JTable grid;
     private final JLabel status = new JLabel();
     private final JToggleButton pencilMode = new JToggleButton("Pencil");
+    private final Action undo = new AbstractAction("Undo") {
+        @Override
+        public void actionPerformed(ActionEvent event) {
+            currentBoard().undo();
+            refresh();
+            focusGrid();
+        }
+    };
 
     SudokuPanel(List<SudokuBoard> puzzles) {
         super(new BorderLayout(0, 10));
@@ -89,6 +99,12 @@ final class SudokuPanel extends JPanel {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
         actions.add(button("Erase", erase));
+        actions.add(new JButton(undo));
+        getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undo");
+        getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK), "undo");
+        getActionMap().put("undo", undo);
         JButton restart = button("Restart", () -> startPuzzle(puzzleIndex));
         restart.setMnemonic(KeyEvent.VK_R);
         actions.add(restart);
@@ -167,6 +183,7 @@ final class SudokuPanel extends JPanel {
 
     private void refresh() {
         model.fireTableRowsUpdated(0, SIZE - 1);
+        undo.setEnabled(currentBoard().canUndo());
         String instruction = pencilMode.isSelected()
                 ? "Select an empty cell and toggle a pencil mark."
                 : "Select a cell and enter a digit.";

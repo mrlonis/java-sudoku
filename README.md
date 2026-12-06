@@ -27,7 +27,9 @@ Click **Pencil** or press **P** to toggle pencil mode. In an empty cell, type or
 
 Selecting a filled cell highlights every other occurrence of its digit in teal. Matches involved in a conflict appear in red. Select an empty cell or erase the selected entry to clear the matching-digit highlights.
 
-The game opens on the original puzzle. **New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both buttons clear entries and notes, turn off pencil mode, and select the top-left cell.
+Click **Undo** or press **Ctrl+Z** (**⌘Z** on macOS) to reverse the most recent edit. Repeat to step back through earlier edits. Undoing a digit placed over pencil marks restores all the notes it replaced.
+
+The game opens on the original puzzle. **New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both buttons clear entries, notes, and undo history, turn off pencil mode, and select the top-left cell.
 
 ## Build and test
 

@@ -96,6 +96,48 @@ class SudokuBoardTests {
     }
 
     @Test
+    void undoReversesEditsAcrossCellsAndSkipsAttemptsThatChangeNothing() {
+        board.placeDigit(0, 0, 8);
+        board.togglePencilMark(0, 1, 2);
+        board.placeDigit(0, 0, 7);
+
+        board.placeDigit(0, 0, 7);
+        board.togglePencilMark(0, 0, 2);
+        board.clearCell(1, 0);
+        board.placeDigit(0, 3, 1);
+        board.togglePencilMark(0, 3, 1);
+        board.clearCell(0, 3);
+
+        assertTrue(board.canUndo());
+        board.undo();
+        assertEquals(8, board.getValue(0, 0));
+        assertTrue(board.hasPencilMark(0, 1, 2));
+        board.undo();
+        assertFalse(board.hasPencilMarks(0, 1));
+        assertEquals(8, board.getValue(0, 0));
+        board.undo();
+        assertEquals(SudokuBoard.EMPTY, board.getValue(0, 0));
+        assertFalse(board.canUndo());
+        board.undo();
+        assertOriginalPuzzle();
+    }
+
+    @Test
+    void undoRestoresErasedNotesAndToggledOffCandidates() {
+        board.togglePencilMark(0, 0, 2);
+        board.togglePencilMark(0, 0, 4);
+        board.togglePencilMark(0, 0, 2);
+        board.clearCell(0, 0);
+
+        board.undo();
+        assertTrue(board.hasPencilMark(0, 0, 4));
+        assertFalse(board.hasPencilMark(0, 0, 2));
+        board.undo();
+        assertTrue(board.hasPencilMark(0, 0, 2));
+        assertTrue(board.hasPencilMark(0, 0, 4));
+    }
+
+    @Test
     void loadingAndRestartingLeaveOnlyTheOriginalClues() {
         assertOriginalPuzzle();
         board.placeDigit(0, 0, 7);

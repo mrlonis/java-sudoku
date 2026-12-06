@@ -3,7 +3,9 @@ package com.mrlonis;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 
 /** A classic Sudoku board. Rows and columns are zero-based, and an empty cell has value {@link #EMPTY}. */
 public final class SudokuBoard {
@@ -15,6 +17,9 @@ public final class SudokuBoard {
     private final int[][] entries = new int[SIZE][SIZE];
     // Bit d is set when the player has penciled digit d in the cell.
     private final int[][] pencilMarks = new int[SIZE][SIZE];
+    private final Deque<CellEdit> undoHistory = new ArrayDeque<>();
+
+    private record CellEdit(int row, int column, int previousEntry, int previousMarks) {}
 
     private SudokuBoard(int[][] clues) {
         this.clues = clues;
@@ -73,26 +78,47 @@ public final class SudokuBoard {
     public void togglePencilMark(int row, int column, int digit) {
         checkDigit(digit);
         if (getValue(row, column) == EMPTY) {
-            pencilMarks[row][column] ^= 1 << digit;
+            editCell(row, column, EMPTY, pencilMarks[row][column] ^ (1 << digit));
         }
     }
 
     /** Places or replaces a player entry and clears that cell's pencil marks. Moves on clues are ignored. */
     public void placeDigit(int row, int column, int digit) {
         checkDigit(digit);
-        if (!isClue(row, column)) {
-            entries[row][column] = digit;
-            pencilMarks[row][column] = 0;
-        }
+        editCell(row, column, digit, 0);
     }
 
     /** Clears a player entry and any pencil marks. Original clues are kept separately. */
     public void clearCell(int row, int column) {
-        entries[row][column] = EMPTY;
-        pencilMarks[row][column] = 0;
+        editCell(row, column, EMPTY, 0);
+    }
+
+    private void editCell(int row, int column, int entry, int marks) {
+        int previousEntry = entries[row][column];
+        int previousMarks = pencilMarks[row][column];
+        if (isClue(row, column) || (entry == previousEntry && marks == previousMarks)) {
+            return;
+        }
+        undoHistory.push(new CellEdit(row, column, previousEntry, previousMarks));
+        entries[row][column] = entry;
+        pencilMarks[row][column] = marks;
+    }
+
+    public boolean canUndo() {
+        return !undoHistory.isEmpty();
+    }
+
+    /** Restores the most recently edited cell. An empty history leaves the board unchanged. */
+    public void undo() {
+        CellEdit edit = undoHistory.pollFirst();
+        if (edit != null) {
+            entries[edit.row()][edit.column()] = edit.previousEntry();
+            pencilMarks[edit.row()][edit.column()] = edit.previousMarks();
+        }
     }
 
     public void restart() {
+        undoHistory.clear();
         for (int row = 0; row < SIZE; row++) {
             Arrays.fill(entries[row], EMPTY);
             Arrays.fill(pencilMarks[row], 0);

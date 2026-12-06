@@ -13,6 +13,7 @@ import java.awt.Container;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -76,6 +78,47 @@ class SudokuPanelTests {
             assertPencilMarks(0, 0, 9);
             click("Erase");
             assertEquals("", cell(0, 0).getText());
+        });
+    }
+
+    @Test
+    void undoButtonAndShortcutsRestoreTheDigitThenBothNotesAndRefreshHighlights() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CellColors clue = colors(0, 3);
+            AbstractButton undo = button("Undo");
+            assertFalse(undo.isEnabled());
+            click("Pencil");
+            type('2');
+            type('4');
+            click("Pencil");
+            type('7');
+            CellColors conflictingSeven = colors(0, 3);
+            CellColors matchingSeven = colors(6, 1);
+            assertRecolored(clue, conflictingSeven);
+            assertRecolored(clue, matchingSeven);
+            click("Erase");
+            assertEquals(clue, colors(0, 3));
+            assertEquals(clue, colors(6, 1));
+            assertTrue(undo.isEnabled());
+
+            click("Undo");
+            assertEquals("7", cell(0, 0).getText());
+            assertEquals(conflictingSeven, colors(0, 3));
+            assertEquals(matchingSeven, colors(6, 1));
+            key(panel, KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK));
+            assertPencilMarks(0, 0, 2, 4);
+            assertEquals(clue, colors(0, 3));
+            assertEquals(clue, colors(6, 1));
+
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            key(panel, KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK));
+            assertPencilMarks(0, 0, 2);
+            assertEquals(1, grid.getSelectedColumn());
+            assertTrue(button("Pencil").isSelected());
+            click("Undo");
+            assertEquals("", cell(0, 0).getText());
+            assertFalse(undo.isEnabled());
         });
     }
 
@@ -207,11 +250,18 @@ class SudokuPanelTests {
     }
 
     @Test
-    void finishingAndRestartingUpdateTheVisiblePuzzleAndStatus() throws Exception {
+    void undoingTheLastDigitReopensThePuzzleAndAllowsFinishingAgain() throws Exception {
         List<String> solution = readFixture("first-puzzle-solution.txt").lines().toList();
         SwingUtilities.invokeAndWait(() -> {
             List<String> original = rows();
             solve(solution);
+            int row = grid.getSelectedRow();
+            int column = grid.getSelectedColumn();
+            click("Undo");
+            assertEquals("", cell(row, column).getText());
+            assertEquals("Select a cell and enter a digit.", status.getText());
+            type(solution.get(row).charAt(column));
+            assertEquals("Puzzle solved!", status.getText());
             click("Restart");
             assertFreshPuzzle(original);
         });
@@ -271,6 +321,7 @@ class SudokuPanelTests {
 
     private void assertFreshPuzzle(List<String> clues) {
         assertEquals(clues, rows());
+        assertFalse(button("Undo").isEnabled());
         assertEquals("Select a cell and enter a digit.", status.getText());
         assertEquals(0, grid.getSelectedRow());
         assertEquals(0, grid.getSelectedColumn());
@@ -322,25 +373,28 @@ class SudokuPanelTests {
     }
 
     private void type(char digit) {
-        key(KeyStroke.getKeyStroke(digit));
+        key(grid, KeyStroke.getKeyStroke(digit));
     }
 
     private void press(int code) {
-        key(KeyStroke.getKeyStroke(code, 0));
+        key(grid, KeyStroke.getKeyStroke(code, 0));
     }
 
-    private void key(KeyStroke stroke) {
-        ActionListener action = grid.getActionForKeyStroke(stroke);
+    private void key(JComponent component, KeyStroke stroke) {
+        ActionListener action = component.getActionForKeyStroke(stroke);
         assertNotNull(action, stroke.toString());
-        action.actionPerformed(new ActionEvent(grid, ActionEvent.ACTION_PERFORMED, stroke.toString()));
+        action.actionPerformed(new ActionEvent(component, ActionEvent.ACTION_PERFORMED, stroke.toString()));
     }
 
     private void click(String text) {
-        controls(AbstractButton.class)
+        button(text).doClick(0);
+    }
+
+    private AbstractButton button(String text) {
+        return controls(AbstractButton.class)
                 .filter(button -> text.equals(button.getText()))
                 .findFirst()
-                .orElseThrow()
-                .doClick(0);
+                .orElseThrow();
     }
 
     private <T> Stream<T> controls(Class<T> type) {
