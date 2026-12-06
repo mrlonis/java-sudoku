@@ -1,31 +1,47 @@
 # Java Sudoku development plan
 
-The goal is a 2D Java desktop game for classic 9×9 Sudoku. The proposed first playable version opens one bundled puzzle, lets a player work through it with a mouse or keyboard, and recognizes a valid finish. Starting with one known puzzle gives us a way to judge how the board feels before investing in puzzle generation.
+Java Sudoku is a playable 9×9 desktop game. Milestones 1–3 are complete. Milestone 4 is next.
 
 ## 1. Make one puzzle playable in tests
 
-Keep the puzzle and its rules in plain Java within the existing Maven module. Store the original clues separately from the player's entries so clearing a cell or restarting cannot erase a clue. The UI will ask this model to place or clear a digit and to identify conflicts and completion.
-
-Keep a duplicate entry and identify every cell that shares its digit in the same row, column, or 3×3 box. Recompute conflicts when an entry changes. A board is solved when all 81 cells are filled with digits 1–9 and all groups are conflict-free.
-
-Use the [first puzzle](../src/main/resources/puzzles/first-puzzle.txt) and its [expected solution](../src/test/resources/puzzles/first-puzzle-solution.txt) for the board tests. Each line represents a row, with `X` for an empty cell. The puzzle has 38 clues and one solution.
-
-For the first test, enter `7` in the top-left cell. The entry stays on the board and conflicts with the given `7` in row 1, column 4. Clear the entry and check that both conflict markers disappear and the clue is intact. Then cover column and box conflicts, fixing one conflict while another remains, and attempting to change a clue. Finish by filling the 43 empty cells from the expected solution and checking that the board reports completion only after the last move.
+The plain Java board stores fixed clues separately from player entries, identifies duplicates in rows, columns, and 3×3 boxes, and recognizes a complete, conflict-free board. Tests play the [first puzzle](../src/main/resources/puzzles/first-puzzle.txt) from its 38 clues through all 43 moves in the [expected solution](../src/test/resources/puzzles/first-puzzle-solution.txt).
 
 ## 2. Play the same puzzle in a desktop window
 
-Swing is the proposed starting point. It comes with JDK 25 and can display the grid, handle focus, and bind keys without a new runtime dependency. If learning JavaFX is a project goal, choose it at this point and keep the same tested model. [JDK desktop APIs](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/module-summary.html) · [JavaFX Maven setup](https://openjfx.io/openjfx-docs/)
-
-Draw clear 3×3 boundaries and distinguish clues, player entries, and the selected cell. Let players click a cell or move with the arrow keys, enter digits 1–9, and erase an entry. Highlight the cells involved in a conflict as soon as a duplicate is entered. A cell's highlight clears once all its conflicts are resolved. Route keyboard and mouse actions through the same game rules.
-
-This is the first playable milestone. From a fresh checkout, follow the launch command added to the README, enter and correct a move, finish the puzzle, and restart it with only the original clues showing.
+The Swing window supports mouse and keyboard play, marks every cell involved in a conflict, announces a solved puzzle, and lets the player restart. The [README](../README.md#play) documents the launch command and controls.
 
 ## 3. Give players a reason to start another game
 
-Start with a small collection of bundled puzzles and a New Game action. Playing a few puzzles will tell us whether pencil marks, undo, or save and resume would improve the experience most. Pick the next feature from playtesting.
+The game opens on the original puzzle. **New Game** cycles through three bundled puzzles, each with a verified unique solution. **Restart** restores the clues for the puzzle currently on screen.
 
-If we want generated puzzles, first build a solver that can distinguish zero, one, and multiple solutions. Then generate puzzles by removing clues while preserving a unique solution. Test with fixed random seeds so failures can be replayed. Decide how to rate difficulty separately from checking uniqueness.
+Puzzle generation remains an optional future idea. If pursued, count solutions as clues are removed, use fixed random seeds to replay failures, and evaluate difficulty separately from uniqueness.
 
-## 4. Put the game in a player's hands
+## 4. Highlight matching digits
+
+When the player clicks a filled cell, highlight **every other occurrence of that digit anywhere on the board**. Change both the digit's text color and the cell's background color for each match, including fixed clues and player entries. The clicked cell keeps its usual blue border and pale blue background. If it already contains a duplicate, keep its existing conflict background and blue border. Keep the clue and entry fonts distinguishable.
+
+Follow the selection when the player uses the arrow keys. Selecting a different digit switches the highlights. Selecting an empty cell or erasing the selected entry clears them. If another matching cell is also in conflict, use a distinct pair of text and background colors for that combination so the duplicate is still visible.
+
+To check this on the first puzzle, enter a `4` in row 1, column 7, then click the given `4` in row 4, column 3. The clicked cell should have its usual selection appearance. Both the entered `4` and the given `4` in row 8, column 1 should change text and background colors. Move to an empty cell and check that the ordinary colors return.
+
+## 5. Pencil marks
+
+Let players toggle pencil mode and use the existing digit controls to add or remove candidates in an empty, editable cell. Show the candidates as small digits arranged in a 3×3 grid. Only placed digits participate in matching-digit highlights, conflicts, and completion.
+
+Check by penciling `2` and `4` into one cell, toggling off the `2`, then switching to normal entry and placing a `4`. The cell should display the full-size entry and clear its notes. Restart and New Game should each open a board with no pencil marks.
+
+## 6. Undo
+
+Let players undo successive edits to the current puzzle, including placement, replacement, erasure, and pencil-mark changes. Restore the cell's prior contents and refresh matching digits, conflicts, and completion after each undo. Start a fresh undo history on Restart and New Game.
+
+Check by placing a digit over a pair of pencil marks, erasing it, and undoing twice. The first undo should restore the digit and the second should restore both notes. Undoing the final move of a solved puzzle should return it to play.
+
+## 7. Save and resume
+
+Let players close the game and resume the same puzzle with their entries and pencil marks intact. Identify the puzzle in the save so progress can be restored even if the order of the bundled puzzles changes. When loading, derive conflicts and completion from the restored board. Decide during this milestone whether saving is automatic or player-initiated and whether undo history carries across sessions.
+
+Check by starting the second puzzle, making a conflicting entry and a pencil mark in separate cells, saving, and closing the application. Relaunch and resume. Verify the puzzle, entry, conflict, and note, then use Restart to restore that puzzle's original clues.
+
+## 8. Put the game in a player's hands
 
 Choose the first desktop operating system to support, package a build for it, and try it on a machine without a development checkout. A player should be able to launch the game, start a puzzle, and finish it using the instructions in the README.
