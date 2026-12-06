@@ -5,20 +5,23 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 public final class Sudoku {
-    private static final String PUZZLE = "/puzzles/first-puzzle.txt";
+    private static final List<String> PUZZLES =
+            List.of("/puzzles/first-puzzle.txt", "/puzzles/second-puzzle.txt", "/puzzles/third-puzzle.txt");
 
     private Sudoku() {}
 
     public static void main(String[] args) throws IOException {
-        SudokuBoard board = loadPuzzle();
+        List<SudokuBoard> puzzles = loadPuzzles();
         SwingUtilities.invokeLater(() -> {
             JFrame window = new JFrame("Sudoku");
             window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            SudokuPanel game = new SudokuPanel(board);
+            SudokuPanel game = new SudokuPanel(puzzles);
             window.setContentPane(game);
             window.setResizable(false);
             window.pack();
@@ -28,13 +31,17 @@ public final class Sudoku {
         });
     }
 
-    static SudokuBoard loadPuzzle() throws IOException {
-        InputStream input = Sudoku.class.getResourceAsStream(PUZZLE);
-        if (input == null) {
-            throw new FileNotFoundException(PUZZLE);
+    static List<SudokuBoard> loadPuzzles() throws IOException {
+        List<SudokuBoard> boards = new ArrayList<>();
+        for (String puzzle : PUZZLES) {
+            InputStream input = Sudoku.class.getResourceAsStream(puzzle);
+            if (input == null) {
+                throw new FileNotFoundException(puzzle);
+            }
+            try (var reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+                boards.add(SudokuBoard.load(reader));
+            }
         }
-        try (var reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
-            return SudokuBoard.load(reader);
-        }
+        return List.copyOf(boards);
     }
 }

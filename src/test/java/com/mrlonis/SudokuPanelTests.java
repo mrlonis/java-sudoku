@@ -1,5 +1,6 @@
 package com.mrlonis;
 
+import static com.mrlonis.PuzzleFixtures.readFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -12,8 +13,6 @@ import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -34,9 +33,9 @@ class SudokuPanelTests {
 
     @BeforeEach
     void openPuzzle() throws Exception {
-        SudokuBoard board = Sudoku.loadPuzzle();
+        List<SudokuBoard> puzzles = Sudoku.loadPuzzles();
         SwingUtilities.invokeAndWait(() -> {
-            panel = new SudokuPanel(board);
+            panel = new SudokuPanel(puzzles);
             grid = controls(JTable.class).findFirst().orElseThrow();
             status = controls(JLabel.class).findFirst().orElseThrow();
         });
@@ -104,33 +103,72 @@ class SudokuPanelTests {
 
     @Test
     void finishingAndRestartingUpdateTheVisiblePuzzleAndStatus() throws Exception {
-        List<String> solution;
-        try (InputStream input = getClass().getResourceAsStream("/puzzles/first-puzzle-solution.txt")) {
-            assertNotNull(input);
-            solution = new String(input.readAllBytes(), StandardCharsets.UTF_8)
-                    .lines()
-                    .toList();
-        }
+        List<String> solution = readFixture("first-puzzle-solution.txt").lines().toList();
         SwingUtilities.invokeAndWait(() -> {
             List<String> original = rows();
-            String playing = status.getText();
-            for (int row = 0; row < grid.getRowCount(); row++) {
-                for (int col = 0; col < grid.getColumnCount(); col++) {
-                    if (cell(row, col).getText().isEmpty()) {
-                        assertEquals(playing, status.getText());
-                        grid.changeSelection(row, col, false, false);
-                        type(solution.get(row).charAt(col));
-                    }
+            solve(solution);
+            click("Restart");
+            assertFreshPuzzle(original);
+        });
+    }
+
+    @Test
+    void newGameCyclesThroughThreePuzzlesAndRestartRestoresCurrentClues() throws Exception {
+        List<String> first = readFixture("first-puzzle.txt").lines().toList();
+        List<String> solution = readFixture("first-puzzle-solution.txt").lines().toList();
+        List<String> second = readFixture("second-puzzle.txt").lines().toList();
+        List<String> third = readFixture("third-puzzle.txt").lines().toList();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFreshPuzzle(first);
+            Color selected = cell(0, 0).getBackground();
+            Color plain = cell(0, 1).getBackground();
+            solve(solution);
+            click("New Game");
+            assertFreshPuzzle(second);
+
+            press(KeyEvent.VK_RIGHT);
+            type('4');
+            assertEquals("4", cell(0, 1).getText());
+            Color conflict = cell(0, 1).getBackground();
+            assertNotEquals(selected, conflict);
+            assertEquals(conflict, cell(0, 0).getBackground());
+            click("Restart");
+            assertFreshPuzzle(second);
+            assertTrue(cell(0, 0).getFont().isBold());
+            assertEquals(selected, cell(0, 0).getBackground());
+            assertEquals(plain, cell(0, 1).getBackground());
+
+            click("New Game");
+            assertFreshPuzzle(third);
+            press(KeyEvent.VK_RIGHT);
+            type('2');
+            assertEquals(conflict, cell(0, 1).getBackground());
+            click("New Game");
+            assertFreshPuzzle(first);
+            assertEquals(selected, cell(0, 0).getBackground());
+            assertEquals(plain, cell(0, 1).getBackground());
+        });
+    }
+
+    private void solve(List<String> solution) {
+        for (int row = 0; row < grid.getRowCount(); row++) {
+            for (int col = 0; col < grid.getColumnCount(); col++) {
+                if (cell(row, col).getText().isEmpty()) {
+                    assertEquals("Select a cell and enter a digit.", status.getText());
+                    grid.changeSelection(row, col, false, false);
+                    type(solution.get(row).charAt(col));
                 }
             }
-            assertEquals(solution, rows());
-            assertEquals("Puzzle solved!", status.getText());
-            click("Restart");
-            assertEquals(original, rows());
-            assertEquals(playing, status.getText());
-            assertEquals(0, grid.getSelectedRow());
-            assertEquals(0, grid.getSelectedColumn());
-        });
+        }
+        assertEquals(solution, rows());
+        assertEquals("Puzzle solved!", status.getText());
+    }
+
+    private void assertFreshPuzzle(List<String> clues) {
+        assertEquals(clues, rows());
+        assertEquals("Select a cell and enter a digit.", status.getText());
+        assertEquals(0, grid.getSelectedRow());
+        assertEquals(0, grid.getSelectedColumn());
     }
 
     private List<String> rows() {

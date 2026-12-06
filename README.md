@@ -1,6 +1,6 @@
 # Java Sudoku
 
-Play a classic 9×9 Sudoku puzzle in a Java Swing desktop window. The board highlights duplicate digits as you play and shows a message when you solve the puzzle. See the [development plan](docs/plan.md) for future milestones.
+Play three classic 9×9 Sudoku puzzles in a Java Swing desktop window. The board highlights duplicate digits as you play and shows a message when you solve the puzzle. See the [development plan](docs/plan.md) for future milestones.
 
 ## Set up
 
@@ -21,7 +21,9 @@ From the repository root in a desktop session, compile and launch the game.
 ./mvnw compile && java -cp target/classes com.mrlonis.Sudoku
 ```
 
-Click a cell or use the arrow keys to select it. Type a digit from 1 to 9 or click a digit below the grid. Press Backspace or Delete, or click **Erase**, to clear a player entry. Bold digits are fixed clues. **Restart** restores the original puzzle.
+Click a cell or use the arrow keys to select it. Type a digit from 1 to 9 or click a digit below the grid. Press Backspace or Delete, or click **Erase**, to clear a player entry. Bold digits are fixed clues.
+
+The game opens on the original puzzle. **New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both buttons clear your entries and select the top-left cell.
 
 ## Build and test
 

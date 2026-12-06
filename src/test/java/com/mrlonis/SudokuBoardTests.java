@@ -1,20 +1,21 @@
 package com.mrlonis;
 
+import static com.mrlonis.PuzzleFixtures.readFixture;
+import static com.mrlonis.SudokuBoard.SIZE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SudokuBoardTests {
     private String puzzle;
@@ -155,10 +156,39 @@ class SudokuBoardTests {
         assertEquals(Set.of(expected), actual);
     }
 
-    private static String readFixture(String name) throws IOException {
-        try (InputStream input = SudokuBoardTests.class.getResourceAsStream("/puzzles/" + name)) {
-            assertNotNull(input, name);
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+    @ParameterizedTest
+    @ValueSource(strings = {"first-puzzle", "second-puzzle", "third-puzzle"})
+    void bundledPuzzleHasExactlyItsExpectedSolution(String name) throws IOException {
+        SudokuBoard puzzleBoard = SudokuBoard.load(Reader.of(readFixture(name + ".txt")));
+        SudokuBoard solution = SudokuBoard.load(Reader.of(readFixture(name + "-solution.txt")));
+        assertEquals(1, countSolutions(puzzleBoard, 0));
+        for (int row = 0; row < SIZE; row++) {
+            for (int column = 0; column < SIZE; column++) {
+                int digit = solution.getValue(row, column);
+                puzzleBoard.placeDigit(row, column, digit);
+                assertEquals(digit, puzzleBoard.getValue(row, column));
+            }
         }
+        assertTrue(puzzleBoard.isComplete());
+    }
+
+    private static int countSolutions(SudokuBoard board, int cell) {
+        if (cell == SIZE * SIZE) {
+            return board.isComplete() ? 1 : 0;
+        }
+        int row = cell / SIZE;
+        int column = cell % SIZE;
+        if (board.isClue(row, column)) {
+            return countSolutions(board, cell + 1);
+        }
+        int count = 0;
+        for (int digit = 1; digit <= SIZE && count < 2; digit++) {
+            board.placeDigit(row, column, digit);
+            if (!board.hasConflict(row, column)) {
+                count += countSolutions(board, cell + 1);
+            }
+        }
+        board.clearCell(row, column);
+        return count;
     }
 }

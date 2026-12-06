@@ -11,6 +11,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.util.List;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -34,14 +35,15 @@ final class SudokuPanel extends JPanel {
     private static final Border SELECTION_RING = BorderFactory.createLineBorder(BLUE, 2);
     private static final Border NO_SELECTION = BorderFactory.createEmptyBorder(2, 2, 2, 2);
 
-    private final SudokuBoard board;
+    private final List<SudokuBoard> puzzles;
+    private int puzzleIndex;
     private final GridModel model = new GridModel();
     private final JTable grid;
     private final JLabel status = new JLabel();
 
-    SudokuPanel(SudokuBoard board) {
+    SudokuPanel(List<SudokuBoard> puzzles) {
         super(new BorderLayout(0, 10));
-        this.board = board;
+        this.puzzles = puzzles;
         setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         grid = new JTable(model);
@@ -53,7 +55,6 @@ final class SudokuPanel extends JPanel {
         grid.setIntercellSpacing(new Dimension(0, 0));
         grid.setShowGrid(false);
         grid.setDefaultRenderer(Object.class, new CellRenderer());
-        grid.changeSelection(0, 0, false, false);
         add(grid, BorderLayout.CENTER);
 
         JPanel digits = new JPanel(new GridLayout(1, SIZE, 3, 0));
@@ -70,13 +71,12 @@ final class SudokuPanel extends JPanel {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
         actions.add(button("Erase", erase));
-        JButton restart = button("Restart", () -> {
-            board.restart();
-            grid.changeSelection(0, 0, false, false);
-            refresh();
-        });
+        JButton restart = button("Restart", () -> startPuzzle(puzzleIndex));
         restart.setMnemonic(KeyEvent.VK_R);
         actions.add(restart);
+        JButton newGame = button("New Game", () -> startPuzzle((puzzleIndex + 1) % puzzles.size()));
+        newGame.setMnemonic(KeyEvent.VK_N);
+        actions.add(newGame);
 
         JPanel footer = new JPanel(new BorderLayout());
         footer.add(status, BorderLayout.CENTER);
@@ -85,6 +85,17 @@ final class SudokuPanel extends JPanel {
         controls.add(digits, BorderLayout.CENTER);
         controls.add(footer, BorderLayout.PAGE_END);
         add(controls, BorderLayout.PAGE_END);
+        startPuzzle(0);
+    }
+
+    private SudokuBoard currentBoard() {
+        return puzzles.get(puzzleIndex);
+    }
+
+    private void startPuzzle(int index) {
+        puzzleIndex = index;
+        currentBoard().restart();
+        grid.changeSelection(0, 0, false, false);
         refresh();
     }
 
@@ -117,6 +128,7 @@ final class SudokuPanel extends JPanel {
         if (row < 0 || column < 0) {
             return;
         }
+        SudokuBoard board = currentBoard();
         if (digit == SudokuBoard.EMPTY) {
             board.clearCell(row, column);
         } else {
@@ -127,7 +139,7 @@ final class SudokuPanel extends JPanel {
 
     private void refresh() {
         model.fireTableRowsUpdated(0, SIZE - 1);
-        status.setText(board.isComplete() ? "Puzzle solved!" : "Select a cell and enter a digit.");
+        status.setText(currentBoard().isComplete() ? "Puzzle solved!" : "Select a cell and enter a digit.");
     }
 
     private final class GridModel extends AbstractTableModel {
@@ -143,7 +155,7 @@ final class SudokuPanel extends JPanel {
 
         @Override
         public String getValueAt(int row, int column) {
-            int digit = board.getValue(row, column);
+            int digit = currentBoard().getValue(row, column);
             return digit == SudokuBoard.EMPTY ? "" : Integer.toString(digit);
         }
     }
@@ -160,6 +172,7 @@ final class SudokuPanel extends JPanel {
         public Component getTableCellRendererComponent(
                 JTable table, Object value, boolean selected, boolean focused, int row, int column) {
             super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            SudokuBoard board = currentBoard();
             boolean clue = board.isClue(row, column);
             setFont(clue ? clueFont : entryFont);
             setForeground(clue ? INK : BLUE);
