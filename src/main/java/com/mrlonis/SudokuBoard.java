@@ -13,6 +13,8 @@ public final class SudokuBoard {
 
     private final int[][] clues;
     private final int[][] entries = new int[SIZE][SIZE];
+    // Bit d is set when the player has penciled digit d in the cell.
+    private final int[][] pencilMarks = new int[SIZE][SIZE];
 
     private SudokuBoard(int[][] clues) {
         this.clues = clues;
@@ -52,24 +54,48 @@ public final class SudokuBoard {
         return isClue(row, column) ? clues[row][column] : entries[row][column];
     }
 
-    /** Places or replaces a player entry. Moves on clues are ignored. */
-    public void placeDigit(int row, int column, int digit) {
+    private static void checkDigit(int digit) {
         if (digit < 1 || digit > SIZE) {
             throw new IllegalArgumentException("A Sudoku digit must be between 1 and 9");
         }
-        if (!isClue(row, column)) {
-            entries[row][column] = digit;
+    }
+
+    public boolean hasPencilMarks(int row, int column) {
+        return pencilMarks[row][column] != 0;
+    }
+
+    public boolean hasPencilMark(int row, int column, int digit) {
+        checkDigit(digit);
+        return (pencilMarks[row][column] & (1 << digit)) != 0;
+    }
+
+    /** Adds or removes a pencil mark in an empty cell. */
+    public void togglePencilMark(int row, int column, int digit) {
+        checkDigit(digit);
+        if (getValue(row, column) == EMPTY) {
+            pencilMarks[row][column] ^= 1 << digit;
         }
     }
 
-    /** Clears a player entry. Original clues are kept separately. */
+    /** Places or replaces a player entry and clears that cell's pencil marks. Moves on clues are ignored. */
+    public void placeDigit(int row, int column, int digit) {
+        checkDigit(digit);
+        if (!isClue(row, column)) {
+            entries[row][column] = digit;
+            pencilMarks[row][column] = 0;
+        }
+    }
+
+    /** Clears a player entry and any pencil marks. Original clues are kept separately. */
     public void clearCell(int row, int column) {
         entries[row][column] = EMPTY;
+        pencilMarks[row][column] = 0;
     }
 
     public void restart() {
-        for (int[] row : entries) {
-            Arrays.fill(row, EMPTY);
+        for (int row = 0; row < SIZE; row++) {
+            Arrays.fill(entries[row], EMPTY);
+            Arrays.fill(pencilMarks[row], 0);
         }
     }
 

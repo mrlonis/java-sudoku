@@ -10,14 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import javax.swing.JButton;
+import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -40,6 +42,66 @@ class SudokuPanelTests {
             panel = new SudokuPanel(puzzles);
             grid = controls(JTable.class).findFirst().orElseThrow();
             status = controls(JLabel.class).findFirst().orElseThrow();
+        });
+    }
+
+    @Test
+    void pencilModeUsesKeysAndButtonsWithoutHighlightingCandidates() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Color selected = cell(0, 0).getBackground();
+            Color plain = cell(0, 1).getBackground();
+            CellColors givenFour = colors(3, 2);
+            click("Pencil");
+            type('2');
+            click("4");
+            assertPencilMarks(0, 0, 2, 4);
+            assertEquals(selected, renderedCell(0, 0).getBackground());
+            assertEquals(givenFour, colors(3, 2));
+            type('2');
+            assertPencilMarks(0, 0, 4);
+
+            grid.changeSelection(3, 2, false, false); // Select a placed 4.
+            assertEquals(plain, renderedCell(0, 0).getBackground());
+            grid.changeSelection(0, 0, false, false);
+            press(KeyEvent.VK_P);
+            assertPencilMarks(0, 0, 4);
+            click("4");
+            assertEquals("4", cell(0, 0).getText());
+            assertRecolored(givenFour, colors(3, 2));
+            press(KeyEvent.VK_BACK_SPACE);
+            assertEquals("", cell(0, 0).getText());
+
+            press(KeyEvent.VK_P);
+            type('9');
+            assertPencilMarks(0, 0, 9);
+            click("Erase");
+            assertEquals("", cell(0, 0).getText());
+        });
+    }
+
+    @Test
+    void restartAndNewGameClearPencilMarksAndRestoreNormalEntry() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            click("Pencil");
+            type('1');
+            click("Restart");
+            assertEquals("", cell(0, 0).getText());
+            type('8');
+            assertEquals("8", cell(0, 0).getText());
+
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            type('9');
+            assertPencilMarks(0, 1, 9);
+            click("New Game");
+            press(KeyEvent.VK_RIGHT);
+            assertEquals("", cell(0, 1).getText());
+            type('9');
+            assertEquals("9", cell(0, 1).getText());
+            click("New Game");
+            click("New Game");
+            assertEquals("", cell(0, 0).getText());
+            assertEquals("", cell(0, 1).getText());
         });
     }
 
@@ -227,8 +289,24 @@ class SudokuPanelTests {
                 .toList();
     }
 
+    private void assertPencilMarks(int row, int column, Integer... digits) {
+        JPanel marks = (JPanel) renderedCell(row, column);
+        GridLayout layout = (GridLayout) marks.getLayout();
+        assertEquals(3, layout.getRows());
+        assertEquals(3, layout.getColumns());
+        Set<Integer> expected = Set.of(digits);
+        for (int digit = 1; digit <= 9; digit++) {
+            JLabel label = (JLabel) marks.getComponent(digit - 1);
+            assertEquals(expected.contains(digit) ? Integer.toString(digit) : "", label.getText());
+        }
+    }
+
+    private Component renderedCell(int row, int column) {
+        return grid.prepareRenderer(grid.getCellRenderer(row, column), row, column);
+    }
+
     private JLabel cell(int row, int column) {
-        return (JLabel) grid.prepareRenderer(grid.getCellRenderer(row, column), row, column);
+        return (JLabel) renderedCell(row, column);
     }
 
     private record CellColors(Color text, Color background) {}
@@ -258,7 +336,7 @@ class SudokuPanelTests {
     }
 
     private void click(String text) {
-        controls(JButton.class)
+        controls(AbstractButton.class)
                 .filter(button -> text.equals(button.getText()))
                 .findFirst()
                 .orElseThrow()

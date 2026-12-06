@@ -12,12 +12,14 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
+import java.util.StringJoiner;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -45,6 +47,7 @@ final class SudokuPanel extends JPanel {
     private final GridModel model = new GridModel();
     private final JTable grid;
     private final JLabel status = new JLabel();
+    private final JToggleButton pencilMode = new JToggleButton("Pencil");
 
     SudokuPanel(List<SudokuBoard> puzzles) {
         super(new BorderLayout(0, 10));
@@ -77,6 +80,13 @@ final class SudokuPanel extends JPanel {
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), erase);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), erase);
 
+        pencilMode.setToolTipText("Toggle pencil mode (P)");
+        pencilMode.addActionListener(event -> {
+            refresh();
+            focusGrid();
+        });
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_P, 0), () -> pencilMode.doClick(0));
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
         actions.add(button("Erase", erase));
         JButton restart = button("Restart", () -> startPuzzle(puzzleIndex));
@@ -86,9 +96,10 @@ final class SudokuPanel extends JPanel {
         newGame.setMnemonic(KeyEvent.VK_N);
         actions.add(newGame);
 
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.add(status, BorderLayout.CENTER);
+        JPanel footer = new JPanel(new BorderLayout(0, 4));
+        footer.add(pencilMode, BorderLayout.LINE_START);
         footer.add(actions, BorderLayout.LINE_END);
+        footer.add(status, BorderLayout.PAGE_END);
         JPanel controls = new JPanel(new BorderLayout(0, 8));
         controls.add(digits, BorderLayout.CENTER);
         controls.add(footer, BorderLayout.PAGE_END);
@@ -109,6 +120,7 @@ final class SudokuPanel extends JPanel {
     private void startPuzzle(int index) {
         puzzleIndex = index;
         currentBoard().restart();
+        pencilMode.setSelected(false);
         grid.changeSelection(0, 0, false, false);
         refresh();
     }
@@ -145,6 +157,8 @@ final class SudokuPanel extends JPanel {
         SudokuBoard board = currentBoard();
         if (digit == SudokuBoard.EMPTY) {
             board.clearCell(row, column);
+        } else if (pencilMode.isSelected()) {
+            board.togglePencilMark(row, column, digit);
         } else {
             board.placeDigit(row, column, digit);
         }
@@ -153,7 +167,10 @@ final class SudokuPanel extends JPanel {
 
     private void refresh() {
         model.fireTableRowsUpdated(0, SIZE - 1);
-        status.setText(currentBoard().isComplete() ? "Puzzle solved!" : "Select a cell and enter a digit.");
+        String instruction = pencilMode.isSelected()
+                ? "Select an empty cell and toggle a pencil mark."
+                : "Select a cell and enter a digit.";
+        status.setText(currentBoard().isComplete() ? "Puzzle solved!" : instruction);
     }
 
     private final class GridModel extends AbstractTableModel {
@@ -177,9 +194,19 @@ final class SudokuPanel extends JPanel {
     private final class CellRenderer extends DefaultTableCellRenderer {
         private final Font entryFont = grid.getFont().deriveFont(Font.PLAIN, 24f);
         private final Font clueFont = entryFont.deriveFont(Font.BOLD);
+        private final JPanel pencilGrid = new JPanel(new GridLayout(3, 3));
+        private final JLabel[] pencilDigits = new JLabel[SIZE];
 
         CellRenderer() {
             setHorizontalAlignment(SwingConstants.CENTER);
+            Font pencilFont = entryFont.deriveFont(11f);
+            for (int i = 0; i < SIZE; i++) {
+                JLabel label = new JLabel("", SwingConstants.CENTER);
+                label.setFont(pencilFont);
+                label.setForeground(INK);
+                pencilDigits[i] = label;
+                pencilGrid.add(label);
+            }
         }
 
         @Override
@@ -205,7 +232,22 @@ final class SudokuPanel extends JPanel {
                     (column + 1) % 3 == 0 ? 3 : 1,
                     INK);
             setBorder(BorderFactory.createCompoundBorder(lines, selected ? SELECTION_RING : NO_SELECTION));
-            return this;
+            return board.hasPencilMarks(row, column) ? renderPencilMarks(board, row, column) : this;
+        }
+
+        private JPanel renderPencilMarks(SudokuBoard board, int row, int column) {
+            pencilGrid.setBorder(getBorder());
+            pencilGrid.setBackground(getBackground());
+            StringJoiner marks = new StringJoiner(", ", "Pencil marks ", "");
+            for (int digit = 1; digit <= SIZE; digit++) {
+                String text = board.hasPencilMark(row, column, digit) ? Integer.toString(digit) : "";
+                pencilDigits[digit - 1].setText(text);
+                if (!text.isEmpty()) {
+                    marks.add(text);
+                }
+            }
+            pencilGrid.getAccessibleContext().setAccessibleName(marks.toString());
+            return pencilGrid;
         }
     }
 }

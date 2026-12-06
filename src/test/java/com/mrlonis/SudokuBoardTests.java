@@ -70,10 +70,38 @@ class SudokuBoardTests {
     }
 
     @Test
+    void pencilMarksToggleIndependentlyAndOnlyInEmptyCells() {
+        board.togglePencilMark(0, 0, 2);
+        board.togglePencilMark(0, 0, 4);
+        board.togglePencilMark(0, 1, 4);
+        assertTrue(board.hasPencilMark(0, 0, 2));
+        assertTrue(board.hasPencilMark(0, 0, 4));
+        assertEquals(SudokuBoard.EMPTY, board.getValue(0, 0));
+        assertConflicts(); // The row already contains a 2.
+
+        board.togglePencilMark(0, 0, 2);
+        assertFalse(board.hasPencilMark(0, 0, 2));
+        assertTrue(board.hasPencilMark(0, 0, 4));
+        board.placeDigit(0, 0, 4);
+        board.togglePencilMark(0, 0, 2);
+        assertEquals(4, board.getValue(0, 0));
+        assertFalse(board.hasPencilMarks(0, 0));
+        assertTrue(board.hasPencilMark(0, 1, 4));
+        board.clearCell(0, 1);
+        assertFalse(board.hasPencilMarks(0, 1));
+
+        board.togglePencilMark(0, 3, 4);
+        assertFalse(board.hasPencilMarks(0, 3));
+        assertEquals(7, board.getValue(0, 3));
+    }
+
+    @Test
     void loadingAndRestartingLeaveOnlyTheOriginalClues() {
         assertOriginalPuzzle();
         board.placeDigit(0, 0, 7);
         board.placeDigit(8, 7, 7);
+        board.togglePencilMark(0, 1, 9);
+        board.togglePencilMark(8, 1, 1);
         board.restart();
         assertOriginalPuzzle();
     }
@@ -103,7 +131,10 @@ class SudokuBoardTests {
         board.placeDigit(0, 0, 8);
         assertTrue(board.isComplete());
         board.clearCell(0, 0);
+        board.togglePencilMark(0, 0, 8);
         assertFalse(board.isComplete());
+        board.placeDigit(0, 0, 8);
+        assertTrue(board.isComplete());
     }
 
     @Test
@@ -111,6 +142,9 @@ class SudokuBoardTests {
         board.placeDigit(0, 0, 8);
         assertThrows(IllegalArgumentException.class, () -> board.placeDigit(0, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> board.placeDigit(0, 0, 10));
+        assertThrows(IllegalArgumentException.class, () -> board.togglePencilMark(0, 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> board.togglePencilMark(0, 1, 10));
+        assertFalse(board.hasPencilMarks(0, 1));
         assertEquals(8, board.getValue(0, 0));
     }
 
@@ -132,6 +166,7 @@ class SudokuBoardTests {
                 char cell = rows.get(row).charAt(column);
                 assertEquals(cell != 'X', board.isClue(row, column));
                 assertEquals(cell == 'X' ? SudokuBoard.EMPTY : cell - '0', board.getValue(row, column));
+                assertFalse(board.hasPencilMarks(row, column));
                 if (board.isClue(row, column)) {
                     clues++;
                 }

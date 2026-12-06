@@ -1,6 +1,6 @@
 # Java Sudoku development plan
 
-Java Sudoku is a playable 9×9 desktop game. Milestones 1–4 are complete. Milestone 5 is next.
+Java Sudoku is a playable 9×9 desktop game. Milestones 1–5 are complete. Milestone 6 is next.
 
 ## 1. Make one puzzle playable in tests
 
@@ -26,7 +26,7 @@ To check this on the first puzzle, enter a `4` in row 1, column 7, then click th
 
 ## 5. Pencil marks
 
-Let players toggle pencil mode and use the existing digit controls to add or remove candidates in an empty, editable cell. Show the candidates as small digits arranged in a 3×3 grid. Only placed digits participate in matching-digit highlights, conflicts, and completion.
+Players can toggle pencil mode with **Pencil** or **P** and use the existing digit controls to add or remove candidates in an empty, editable cell. Candidates appear as small digits in fixed positions in a 3×3 grid. Only placed digits participate in matching-digit highlights, conflicts, and completion.
 
 Check by penciling `2` and `4` into one cell, toggling off the `2`, then switching to normal entry and placing a `4`. The cell should display the full-size entry and clear its notes. Restart and New Game should each open a board with no pencil marks.
 
