@@ -1,6 +1,6 @@
 # Java Sudoku development plan
 
-Java Sudoku is a playable 9×9 desktop game. Milestones 1–3 are complete. Milestone 4 is next.
+Java Sudoku is a playable 9×9 desktop game. Milestones 1–4 are complete. Milestone 5 is next.
 
 ## 1. Make one puzzle playable in tests
 
@@ -18,9 +18,9 @@ Puzzle generation remains an optional future idea. If pursued, count solutions a
 
 ## 4. Highlight matching digits
 
-When the player clicks a filled cell, highlight **every other occurrence of that digit anywhere on the board**. Change both the digit's text color and the cell's background color for each match, including fixed clues and player entries. The clicked cell keeps its usual blue border and pale blue background. If it already contains a duplicate, keep its existing conflict background and blue border. Keep the clue and entry fonts distinguishable.
+Selecting a filled cell by mouse or arrow key highlights **every other occurrence of that digit anywhere on the board**. Matches use teal text on a pale teal background. Conflicting matches use dark red text on a coral background. Clues stay bold and player entries keep their regular font.
 
-Follow the selection when the player uses the arrow keys. Selecting a different digit switches the highlights. Selecting an empty cell or erasing the selected entry clears them. If another matching cell is also in conflict, use a distinct pair of text and background colors for that combination so the duplicate is still visible.
+The selected cell keeps its blue border and its usual selection or conflict background. Selecting a different digit switches the highlights. Selecting an empty cell or erasing the selected entry clears them.
 
 To check this on the first puzzle, enter a `4` in row 1, column 7, then click the given `4` in row 4, column 3. The clicked cell should have its usual selection appearance. Both the entered `4` and the given `4` in row 8, column 1 should change text and background colors. Move to an empty cell and check that the ordinary colors return.
 

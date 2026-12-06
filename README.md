@@ -23,6 +23,8 @@ From the repository root in a desktop session, compile and launch the game.
 
 Click a cell or use the arrow keys to select it. Type a digit from 1 to 9 or click a digit below the grid. Press Backspace or Delete, or click **Erase**, to clear a player entry. Bold digits are fixed clues.
 
+Selecting a filled cell highlights every other occurrence of its digit in teal. Matches involved in a conflict appear in red. Select an empty cell or erase the selected entry to clear the matching-digit highlights.
+
 The game opens on the original puzzle. **New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both buttons clear your entries and select the top-left cell.
 
 ## Build and test

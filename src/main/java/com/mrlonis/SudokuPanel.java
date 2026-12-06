@@ -22,6 +22,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.border.Border;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -32,6 +33,10 @@ final class SudokuPanel extends JPanel {
     private static final Color BLUE = new Color(0x185A9B);
     private static final Color SELECTED = new Color(0xE2EFFC);
     private static final Color CONFLICT = new Color(0xFFDAD4);
+    private static final Color MATCH_TEXT = new Color(0x00594F);
+    private static final Color MATCH_BACKGROUND = new Color(0xCBF0E5);
+    private static final Color CONFLICT_MATCH_TEXT = new Color(0x821D24);
+    private static final Color CONFLICT_MATCH_BACKGROUND = new Color(0xFFAC9F);
     private static final Border SELECTION_RING = BorderFactory.createLineBorder(BLUE, 2);
     private static final Border NO_SELECTION = BorderFactory.createEmptyBorder(2, 2, 2, 2);
 
@@ -55,6 +60,9 @@ final class SudokuPanel extends JPanel {
         grid.setIntercellSpacing(new Dimension(0, 0));
         grid.setShowGrid(false);
         grid.setDefaultRenderer(Object.class, new CellRenderer());
+        ListSelectionListener repaintMatches = event -> grid.repaint();
+        grid.getSelectionModel().addListSelectionListener(repaintMatches);
+        grid.getColumnModel().getSelectionModel().addListSelectionListener(repaintMatches);
         add(grid, BorderLayout.CENTER);
 
         JPanel digits = new JPanel(new GridLayout(1, SIZE, 3, 0));
@@ -90,6 +98,12 @@ final class SudokuPanel extends JPanel {
 
     private SudokuBoard currentBoard() {
         return puzzles.get(puzzleIndex);
+    }
+
+    private int selectedDigit() {
+        int row = grid.getSelectedRow();
+        int column = grid.getSelectedColumn();
+        return row < 0 || column < 0 ? SudokuBoard.EMPTY : currentBoard().getValue(row, column);
     }
 
     private void startPuzzle(int index) {
@@ -174,9 +188,16 @@ final class SudokuPanel extends JPanel {
             super.getTableCellRendererComponent(table, value, selected, focused, row, column);
             SudokuBoard board = currentBoard();
             boolean clue = board.isClue(row, column);
+            boolean conflict = board.hasConflict(row, column);
+            int digit = board.getValue(row, column);
             setFont(clue ? clueFont : entryFont);
-            setForeground(clue ? INK : BLUE);
-            setBackground(board.hasConflict(row, column) ? CONFLICT : selected ? SELECTED : Color.WHITE);
+            if (!selected && digit != SudokuBoard.EMPTY && digit == selectedDigit()) {
+                setForeground(conflict ? CONFLICT_MATCH_TEXT : MATCH_TEXT);
+                setBackground(conflict ? CONFLICT_MATCH_BACKGROUND : MATCH_BACKGROUND);
+            } else {
+                setForeground(clue ? INK : BLUE);
+                setBackground(conflict ? CONFLICT : selected ? SELECTED : Color.WHITE);
+            }
             Border lines = BorderFactory.createMatteBorder(
                     row == 0 ? 3 : 0,
                     column == 0 ? 3 : 0,

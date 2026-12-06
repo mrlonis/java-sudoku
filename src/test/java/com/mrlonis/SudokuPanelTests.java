@@ -23,6 +23,8 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,9 +44,45 @@ class SudokuPanelTests {
     }
 
     @Test
+    void matchingDigitsFollowSelectionAcrossTheBoardAndClearOnErase() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            grid.changeSelection(0, 6, false, false);
+            type('4');
+            grid.changeSelection(3, 3, false, false);
+            CellColors entry = colors(0, 6);
+            CellColors clue = colors(7, 0);
+            Color selected = cell(3, 3).getBackground();
+
+            grid.changeSelection(3, 2, false, false);
+            assertEquals(new CellColors(clue.text(), selected), colors(3, 2));
+            assertRecolored(entry, colors(0, 6));
+            assertFalse(cell(0, 6).getFont().isBold());
+            assertRecolored(clue, colors(7, 0));
+            assertTrue(cell(7, 0).getFont().isBold());
+            assertEquals(clue, colors(6, 2)); // An 8.
+
+            press(KeyEvent.VK_LEFT); // From the given 4 to the given 8.
+            assertRecolored(clue, colors(6, 2));
+            assertEquals(entry, colors(0, 6));
+            assertEquals(clue, colors(7, 0));
+            press(KeyEvent.VK_RIGHT);
+            press(KeyEvent.VK_RIGHT); // Empty cell.
+            assertEquals(clue, colors(6, 2));
+            assertEquals(entry, colors(0, 6));
+            assertEquals(clue, colors(7, 0));
+
+            grid.changeSelection(0, 6, false, false);
+            assertRecolored(clue, colors(7, 0));
+            press(KeyEvent.VK_DELETE);
+            assertEquals(clue, colors(7, 0));
+        });
+    }
+
+    @Test
     void duplicateAndClueStayVisibleUntilTheirLastConflictIsFixed() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Color selected = cell(0, 0).getBackground();
+            Border selectionRing = ((CompoundBorder) cell(0, 0).getBorder()).getInsideBorder();
             Color plain = cell(0, 3).getBackground();
             assertNotEquals(plain, selected);
 
@@ -52,7 +90,10 @@ class SudokuPanelTests {
             Color conflict = cell(0, 0).getBackground();
             assertNotEquals(selected, conflict);
             assertNotEquals(plain, conflict);
-            assertEquals(conflict, cell(0, 3).getBackground());
+            assertEquals(selectionRing, ((CompoundBorder) cell(0, 0).getBorder()).getInsideBorder());
+            CellColors matchingConflict = colors(0, 3);
+            assertRecolored(colors(0, 0), matchingConflict);
+            assertRecolored(colors(6, 1), matchingConflict); // Another 7, outside the conflict.
             assertEquals("7", cell(0, 0).getText());
             assertEquals("7", cell(0, 3).getText());
             assertFalse(cell(0, 0).getFont().isBold());
@@ -61,10 +102,12 @@ class SudokuPanelTests {
             grid.changeSelection(2, 0, false, false);
             click("7");
             assertEquals(conflict, cell(2, 0).getBackground());
+            assertEquals(matchingConflict, colors(0, 0));
             click("1");
             assertEquals(selected, cell(2, 0).getBackground());
             assertEquals(conflict, cell(0, 0).getBackground());
             assertEquals(conflict, cell(0, 3).getBackground());
+            assertRecolored(colors(0, 3), matchingConflict);
             grid.changeSelection(0, 0, false, false);
             type('8');
             assertEquals(selected, cell(0, 0).getBackground());
@@ -131,7 +174,7 @@ class SudokuPanelTests {
             assertEquals("4", cell(0, 1).getText());
             Color conflict = cell(0, 1).getBackground();
             assertNotEquals(selected, conflict);
-            assertEquals(conflict, cell(0, 0).getBackground());
+            assertRecolored(colors(0, 1), colors(0, 0));
             click("Restart");
             assertFreshPuzzle(second);
             assertTrue(cell(0, 0).getFont().isBold());
@@ -186,6 +229,18 @@ class SudokuPanelTests {
 
     private JLabel cell(int row, int column) {
         return (JLabel) grid.prepareRenderer(grid.getCellRenderer(row, column), row, column);
+    }
+
+    private record CellColors(Color text, Color background) {}
+
+    private CellColors colors(int row, int column) {
+        JLabel label = cell(row, column);
+        return new CellColors(label.getForeground(), label.getBackground());
+    }
+
+    private static void assertRecolored(CellColors original, CellColors highlighted) {
+        assertNotEquals(original.text(), highlighted.text());
+        assertNotEquals(original.background(), highlighted.background());
     }
 
     private void type(char digit) {
