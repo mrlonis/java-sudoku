@@ -38,9 +38,20 @@ Check by placing a digit over a pair of pencil marks, erasing it, and undoing tw
 
 ## 7. Save and resume
 
-Let players close the game and resume the same puzzle with their entries and pencil marks intact. Identify the puzzle in the save so progress can be restored even if the order of the bundled puzzles changes. When loading, derive conflicts and completion from the restored board. Decide during this milestone whether saving is automatic or player-initiated and whether undo history carries across sessions.
+Autosave the active puzzle after every edit, including pencil-mark changes, erasures, and Undo. Restart and New Game also update the save so closing immediately after either action resumes the correct board. On launch, automatically reopen the saved puzzle with its entries and pencil marks intact. Undo starts empty and becomes available after the first new edit.
 
-Check by starting the second puzzle, making a conflicting entry and a pencil mark in separate cells, saving, and closing the application. Relaunch and resume. Verify the puzzle, entry, conflict, and note, then use Restart to restore that puzzle's original clues.
+### Implementation handoff
+
+- Give each bundled puzzle a stable ID, such as `second-puzzle`. The launcher currently discards the resource names after loading and the panel tracks a list index. Resolve the ID against the current collection on resume so reordering the list preserves progress and New Game still advances from the right puzzle.
+- Store a format version, the puzzle ID, and the editable cells' entries and notes in a local per-user save file. Load the original clues from the bundled puzzle. Restore the board through a dedicated operation so loading does not add artificial moves to Undo. Recompute conflicts, matches, and completion from the board and selection.
+- Separate showing a restored puzzle from starting a fresh one. The panel constructor currently calls `startPuzzle(0)`, which calls `restart()` and clears the entries, notes, and history. Keep that reset for Restart and New Game.
+- Write each update to a temporary file before replacing the previous save. If writes are queued, preserve edit order and finish the latest write before the window closes. A missing save should open the original puzzle. If a save is unreadable or names an unknown puzzle, explain the problem and allow a fresh game. A conflicting player entry is valid saved progress.
+
+### Acceptance checks
+
+On the second puzzle, enter a `4` in row 1, column 2, which conflicts with the given `4` in column 1. Pencil `2` and `7` into row 1, column 3. Close immediately and relaunch. Both conflicting digits and both notes should reappear automatically, with Undo disabled. Erase the notes and undo that edit. Both notes should return and Undo should be disabled again.
+
+Restart and relaunch to verify that only the second puzzle's original clues remain. Choose New Game and relaunch to verify that the third puzzle opens. Use a temporary save directory for automated tests. Also cover a reordered puzzle collection, a solved board, a missing or corrupt save, and a failed write that preserves the last successful save.
 
 ## 8. Put the game in a player's hands
 
