@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mrlonis.Sudoku.Puzzle;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -15,6 +16,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -31,19 +34,167 @@ import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SudokuPanelTests {
+    @TempDir
+    Path saveDirectory;
+
     private SudokuPanel panel;
     private JTable grid;
     private JLabel status;
 
     @BeforeEach
     void openPuzzle() throws Exception {
-        List<SudokuBoard> puzzles = Sudoku.loadPuzzles();
+        openPuzzle(Sudoku.loadPuzzles());
+    }
+
+    private void openPuzzle(List<Puzzle> puzzles) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            panel = new SudokuPanel(puzzles);
+            panel = new SudokuPanel(puzzles, new GameSave(saveDirectory));
             grid = controls(JTable.class).findFirst().orElseThrow();
             status = controls(JLabel.class).findFirst().orElseThrow();
+        });
+    }
+
+    @Test
+    void relaunchRestoresConflictsNotesAndOnlyNewUndoHistory() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            click("New Game");
+            press(KeyEvent.VK_RIGHT);
+            type('4');
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            type('2');
+            type('7');
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("4", cell(0, 0).getText());
+            assertEquals("4", cell(0, 1).getText());
+            assertTrue(cell(0, 0).getFont().isBold());
+            assertFalse(cell(0, 1).getFont().isBold());
+            assertRecolored(colors(0, 0), colors(0, 1)); // The selected clue and its conflicting match.
+            grid.changeSelection(0, 2, false, false);
+            assertEquals(cell(0, 0).getBackground(), cell(0, 1).getBackground());
+            assertNotEquals(cell(0, 3).getBackground(), cell(0, 1).getBackground());
+            assertPencilMarks(0, 2, 2, 7);
+            assertFalse(button("Pencil").isSelected());
+            assertFalse(button("Undo").isEnabled());
+            click("Erase");
+            assertEquals("", cell(0, 2).getText());
+            assertTrue(button("Undo").isEnabled());
+            click("Undo");
+            assertPencilMarks(0, 2, 2, 7);
+            assertFalse(button("Undo").isEnabled());
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertPencilMarks(0, 2, 2, 7);
+            grid.changeSelection(0, 2, false, false);
+            click("Erase");
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> assertEquals("", cell(0, 2).getText()));
+    }
+
+    @Test
+    void restartAndNewGameSaveImmediately() throws Exception {
+        List<String> second = readFixture("second-puzzle.txt").lines().toList();
+        List<String> third = readFixture("third-puzzle.txt").lines().toList();
+        SwingUtilities.invokeAndWait(() -> {
+            click("New Game");
+            press(KeyEvent.VK_RIGHT);
+            type('4');
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            type('7');
+            click("Restart");
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFreshPuzzle(second);
+            click("New Game");
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> assertFreshPuzzle(third));
+    }
+
+    @Test
+    void reorderedCollectionResumesByIdAndAdvancesInTheNewOrder() throws Exception {
+        List<String> first = readFixture("first-puzzle.txt").lines().toList();
+        SwingUtilities.invokeAndWait(() -> {
+            click("New Game");
+            press(KeyEvent.VK_RIGHT);
+            type('4');
+        });
+        List<Puzzle> puzzles = Sudoku.loadPuzzles();
+        openPuzzle(List.of(puzzles.get(1), puzzles.get(0), puzzles.get(2)));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("4", cell(0, 0).getText());
+            assertEquals("4", cell(0, 1).getText());
+            click("New Game");
+            assertFreshPuzzle(first);
+        });
+    }
+
+    @Test
+    void solvedBoardReopensWithItsCompletionMessageAndEmptyUndoHistory() throws Exception {
+        List<String> solution = readFixture("first-puzzle-solution.txt").lines().toList();
+        SwingUtilities.invokeAndWait(() -> solve(solution));
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(solution, rows());
+            assertEquals("Puzzle solved!", status.getText());
+            assertFalse(button("Undo").isEnabled());
+        });
+    }
+
+    @Test
+    void corruptAndUnknownSavesExplainTheProblemAndAllowFreshPlay() throws Exception {
+        List<String> first = readFixture("first-puzzle.txt").lines().toList();
+        Files.write(saveDirectory.resolve("game.sav"), new byte[] {1});
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(first, rows());
+            assertTrue(status.getText().contains("Couldn't load"));
+            assertEquals("Incomplete save file", status.getToolTipText());
+        });
+        var save = new GameSave(saveDirectory);
+        save.write(new Puzzle("retired-puzzle", Sudoku.loadPuzzles().getFirst().board()));
+        openPuzzle(Sudoku.loadPuzzles().reversed());
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(first, rows());
+            assertTrue(status.getToolTipText().contains("Unknown saved puzzle"));
+            type('8');
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("8", cell(0, 0).getText());
+            assertEquals("Select a cell and enter a digit.", status.getText());
+        });
+    }
+
+    @Test
+    void failedSaveKeepsPlayAvailableAndNextEditRetriesAllProgress() throws Exception {
+        Path blocked = Files.createDirectory(saveDirectory.resolve("game.sav"));
+        SwingUtilities.invokeAndWait(() -> {
+            type('8');
+            assertEquals("8", cell(0, 0).getText());
+            assertTrue(status.getText().contains("Couldn't save"));
+            assertTrue(button("Undo").isEnabled());
+        });
+        Files.delete(blocked);
+        SwingUtilities.invokeAndWait(() -> {
+            press(KeyEvent.VK_RIGHT);
+            type('5');
+            assertEquals("Select a cell and enter a digit.", status.getText());
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("8", cell(0, 0).getText());
+            assertEquals("5", cell(0, 1).getText());
+            assertFalse(button("Undo").isEnabled());
         });
     }
 

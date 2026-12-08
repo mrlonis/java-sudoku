@@ -4,8 +4,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.List;
 
 /** A classic Sudoku board. Rows and columns are zero-based, and an empty cell has value {@link #EMPTY}. */
 public final class SudokuBoard {
@@ -17,9 +19,9 @@ public final class SudokuBoard {
     private final int[][] entries = new int[SIZE][SIZE];
     // Bit d is set when the player has penciled digit d in the cell.
     private final int[][] pencilMarks = new int[SIZE][SIZE];
-    private final Deque<CellEdit> undoHistory = new ArrayDeque<>();
+    private final Deque<CellState> undoHistory = new ArrayDeque<>();
 
-    private record CellEdit(int row, int column, int previousEntry, int previousMarks) {}
+    record CellState(int row, int column, int entry, int marks) {}
 
     private SudokuBoard(int[][] clues) {
         this.clues = clues;
@@ -75,33 +77,32 @@ public final class SudokuBoard {
     }
 
     /** Adds or removes a pencil mark in an empty cell. */
-    public void togglePencilMark(int row, int column, int digit) {
+    public boolean togglePencilMark(int row, int column, int digit) {
         checkDigit(digit);
-        if (getValue(row, column) == EMPTY) {
-            editCell(row, column, EMPTY, pencilMarks[row][column] ^ (1 << digit));
-        }
+        return getValue(row, column) == EMPTY && editCell(row, column, EMPTY, pencilMarks[row][column] ^ (1 << digit));
     }
 
     /** Places or replaces a player entry and clears that cell's pencil marks. Moves on clues are ignored. */
-    public void placeDigit(int row, int column, int digit) {
+    public boolean placeDigit(int row, int column, int digit) {
         checkDigit(digit);
-        editCell(row, column, digit, 0);
+        return editCell(row, column, digit, 0);
     }
 
     /** Clears a player entry and any pencil marks. Original clues are kept separately. */
-    public void clearCell(int row, int column) {
-        editCell(row, column, EMPTY, 0);
+    public boolean clearCell(int row, int column) {
+        return editCell(row, column, EMPTY, 0);
     }
 
-    private void editCell(int row, int column, int entry, int marks) {
+    private boolean editCell(int row, int column, int entry, int marks) {
         int previousEntry = entries[row][column];
         int previousMarks = pencilMarks[row][column];
         if (isClue(row, column) || (entry == previousEntry && marks == previousMarks)) {
-            return;
+            return false;
         }
-        undoHistory.push(new CellEdit(row, column, previousEntry, previousMarks));
+        undoHistory.push(new CellState(row, column, previousEntry, previousMarks));
         entries[row][column] = entry;
         pencilMarks[row][column] = marks;
+        return true;
     }
 
     public boolean canUndo() {
@@ -110,11 +111,49 @@ public final class SudokuBoard {
 
     /** Restores the most recently edited cell. An empty history leaves the board unchanged. */
     public void undo() {
-        CellEdit edit = undoHistory.pollFirst();
+        CellState edit = undoHistory.pollFirst();
         if (edit != null) {
-            entries[edit.row()][edit.column()] = edit.previousEntry();
-            pencilMarks[edit.row()][edit.column()] = edit.previousMarks();
+            restoreCell(edit);
         }
+    }
+
+    List<CellState> progress() {
+        List<CellState> cells = new ArrayList<>();
+        for (int row = 0; row < SIZE; row++) {
+            for (int column = 0; column < SIZE; column++) {
+                if (entries[row][column] != EMPTY || hasPencilMarks(row, column)) {
+                    cells.add(new CellState(row, column, entries[row][column], pencilMarks[row][column]));
+                }
+            }
+        }
+        return cells;
+    }
+
+    /** Validates the whole save before replacing player progress and starting a new undo history. */
+    void restoreProgress(List<CellState> cells) {
+        boolean[][] seen = new boolean[SIZE][SIZE];
+        int allowedMarks = (1 << (SIZE + 1)) - 2;
+        for (CellState cell : cells) {
+            int row = cell.row();
+            int column = cell.column();
+            if (row < 0 || row >= SIZE || column < 0 || column >= SIZE || seen[row][column] || isClue(row, column)) {
+                throw new IllegalArgumentException("Invalid saved cell position");
+            }
+            if (cell.entry() < EMPTY
+                    || cell.entry() > SIZE
+                    || (cell.marks() & ~allowedMarks) != 0
+                    || (cell.entry() != EMPTY && cell.marks() != 0)) {
+                throw new IllegalArgumentException("Invalid saved digit or pencil marks");
+            }
+            seen[row][column] = true;
+        }
+        restart();
+        cells.forEach(this::restoreCell);
+    }
+
+    private void restoreCell(CellState cell) {
+        entries[cell.row()][cell.column()] = cell.entry();
+        pencilMarks[cell.row()][cell.column()] = cell.marks();
     }
 
     public void restart() {

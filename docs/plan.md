@@ -1,6 +1,6 @@
 # Java Sudoku development plan
 
-Java Sudoku is a playable 9×9 desktop game. Milestones 1–6 are complete. Milestone 7 is next.
+Java Sudoku is a playable 9×9 desktop game. Milestones 1–7 are complete. Milestone 8 is next.
 
 ## 1. Make one puzzle playable in tests
 
@@ -12,7 +12,7 @@ The Swing window supports mouse and keyboard play, marks every cell involved in 
 
 ## 3. Give players a reason to start another game
 
-The game opens on the original puzzle. **New Game** cycles through three bundled puzzles, each with a verified unique solution. **Restart** restores the clues for the puzzle currently on screen.
+The first launch opens on the original puzzle. **New Game** cycles through three bundled puzzles, each with a verified unique solution. **Restart** restores the clues for the puzzle currently on screen.
 
 Puzzle generation remains an optional future idea. If pursued, count solutions as clues are removed, use fixed random seeds to replay failures, and evaluate difficulty separately from uniqueness.
 
@@ -38,14 +38,11 @@ Check by placing a digit over a pair of pencil marks, erasing it, and undoing tw
 
 ## 7. Save and resume
 
-Autosave the active puzzle after every edit, including pencil-mark changes, erasures, and Undo. Restart and New Game also update the save so closing immediately after either action resumes the correct board. On launch, automatically reopen the saved puzzle with its entries and pencil marks intact. Undo starts empty and becomes available after the first new edit.
+The game saves the active puzzle after every edit, including pencil-mark changes, erasures, and Undo. Restart and New Game also update the save so closing immediately after either action resumes the correct board. On launch, the game reopens the saved puzzle with its entries and pencil marks intact. Undo starts empty and becomes available after the first new edit.
 
-### Implementation handoff
+The versioned save identifies the puzzle by its bundled resource name, such as `second-puzzle`. Only player entries and pencil marks are stored. The game reloads clues from the bundle, resolves the ID against the current puzzle order, and derives conflicts, matches, and completion from the restored board and selection.
 
-- Give each bundled puzzle a stable ID, such as `second-puzzle`. The launcher currently discards the resource names after loading and the panel tracks a list index. Resolve the ID against the current collection on resume so reordering the list preserves progress and New Game still advances from the right puzzle.
-- Store a format version, the puzzle ID, and the editable cells' entries and notes in a local per-user save file. Load the original clues from the bundled puzzle. Restore the board through a dedicated operation so loading does not add artificial moves to Undo. Recompute conflicts, matches, and completion from the board and selection.
-- Separate showing a restored puzzle from starting a fresh one. The panel constructor currently calls `startPuzzle(0)`, which calls `restart()` and clears the entries, notes, and history. Keep that reset for Restart and New Game.
-- Write each update to a temporary file before replacing the previous save. If writes are queued, preserve edit order and finish the latest write before the window closes. A missing save should open the original puzzle. If a save is unreadable or names an unknown puzzle, explain the problem and allow a fresh game. A conflicting player entry is valid saved progress.
+Each edit writes a temporary file and atomically replaces the per-user save before the next window event. A missing save opens the original puzzle. An unreadable save or an unknown puzzle ID opens the original puzzle with an explanation.
 
 ### Acceptance checks
 

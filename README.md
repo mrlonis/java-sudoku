@@ -29,7 +29,11 @@ Selecting a filled cell highlights every other occurrence of its digit in teal. 
 
 Click **Undo** or press **Ctrl+Z** (**⌘Z** on macOS) to reverse the most recent edit. Repeat to step back through earlier edits. Undoing a digit placed over pencil marks restores all the notes it replaced.
 
-The game opens on the original puzzle. **New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both buttons clear entries, notes, and undo history, turn off pencil mode, and select the top-left cell.
+The first launch opens the original puzzle. After each edit, including erasing a cell or using **Undo**, the game saves your entries and pencil marks. Close the window and launch it again to pick up the same puzzle. Undo history starts fresh each time you launch.
+
+**New Game** advances to the next puzzle and wraps back to the first after the third. **Restart** starts the current puzzle over. Both actions clear entries, notes, and undo history, turn off pencil mode, select the top-left cell, and save immediately.
+
+Your save is `.java-sudoku/game.sav` under your home directory. To play in a separate save directory, add `-Dsudoku.saveDir=/path/to/directory` to the `java` command before `-cp`. If the game cannot read a save, it opens the original puzzle and shows a message below the grid. Hover over the message for details.
 
 ## Build and test
 

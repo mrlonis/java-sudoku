@@ -5,23 +5,30 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 public final class Sudoku {
-    private static final List<String> PUZZLES =
-            List.of("/puzzles/first-puzzle.txt", "/puzzles/second-puzzle.txt", "/puzzles/third-puzzle.txt");
+    static final String ORIGINAL_PUZZLE = "first-puzzle";
+    private static final List<String> PUZZLES = List.of(ORIGINAL_PUZZLE, "second-puzzle", "third-puzzle");
+
+    record Puzzle(String id, SudokuBoard board) {}
 
     private Sudoku() {}
 
     public static void main(String[] args) throws IOException {
-        List<SudokuBoard> puzzles = loadPuzzles();
+        List<Puzzle> puzzles = loadPuzzles();
+        Path directory = Path.of(System.getProperty(
+                "sudoku.saveDir",
+                Path.of(System.getProperty("user.home"), ".java-sudoku").toString()));
+        GameSave save = new GameSave(directory);
         SwingUtilities.invokeLater(() -> {
             JFrame window = new JFrame("Sudoku");
             window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            SudokuPanel game = new SudokuPanel(puzzles);
+            SudokuPanel game = new SudokuPanel(puzzles, save);
             window.setContentPane(game);
             window.setResizable(false);
             window.pack();
@@ -31,17 +38,27 @@ public final class Sudoku {
         });
     }
 
-    static List<SudokuBoard> loadPuzzles() throws IOException {
-        List<SudokuBoard> boards = new ArrayList<>();
-        for (String puzzle : PUZZLES) {
-            InputStream input = Sudoku.class.getResourceAsStream(puzzle);
+    static List<Puzzle> loadPuzzles() throws IOException {
+        List<Puzzle> boards = new ArrayList<>();
+        for (String id : PUZZLES) {
+            String resource = "/puzzles/" + id + ".txt";
+            InputStream input = Sudoku.class.getResourceAsStream(resource);
             if (input == null) {
-                throw new FileNotFoundException(puzzle);
+                throw new FileNotFoundException(resource);
             }
             try (var reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
-                boards.add(SudokuBoard.load(reader));
+                boards.add(new Puzzle(id, SudokuBoard.load(reader)));
             }
         }
         return List.copyOf(boards);
+    }
+
+    static int puzzleIndex(List<Puzzle> puzzles, String id) {
+        for (int index = 0; index < puzzles.size(); index++) {
+            if (puzzles.get(index).id().equals(id)) {
+                return index;
+            }
+        }
+        return -1;
     }
 }

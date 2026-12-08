@@ -2,6 +2,7 @@ package com.mrlonis;
 
 import static com.mrlonis.SudokuBoard.SIZE;
 
+import com.mrlonis.Sudoku.Puzzle;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -12,6 +13,8 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.StringJoiner;
 import javax.swing.AbstractAction;
@@ -44,8 +47,10 @@ final class SudokuPanel extends JPanel {
     private static final Border SELECTION_RING = BorderFactory.createLineBorder(BLUE, 2);
     private static final Border NO_SELECTION = BorderFactory.createEmptyBorder(2, 2, 2, 2);
 
-    private final List<SudokuBoard> puzzles;
+    private final List<Puzzle> puzzles;
+    private final GameSave save;
     private int puzzleIndex;
+    private String saveWarning;
     private final GridModel model = new GridModel();
     private final JTable grid;
     private final JLabel status = new JLabel();
@@ -54,14 +59,24 @@ final class SudokuPanel extends JPanel {
         @Override
         public void actionPerformed(ActionEvent event) {
             currentBoard().undo();
-            refresh();
+            saveAndRefresh();
             focusGrid();
         }
     };
 
-    SudokuPanel(List<SudokuBoard> puzzles) {
+    SudokuPanel(List<Puzzle> puzzles, GameSave save) {
         super(new BorderLayout(0, 10));
         this.puzzles = puzzles;
+        this.save = save;
+        puzzleIndex = Sudoku.puzzleIndex(puzzles, Sudoku.ORIGINAL_PUZZLE);
+        try {
+            puzzleIndex = save.resume(puzzles);
+        } catch (NoSuchFileException ignored) {
+            // First launch starts on the original puzzle.
+        } catch (IOException e) {
+            saveWarning = "Couldn't load the saved game. Starting a fresh puzzle.";
+            status.setToolTipText(e.getMessage());
+        }
         setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         grid = new JTable(model);
@@ -120,11 +135,12 @@ final class SudokuPanel extends JPanel {
         controls.add(digits, BorderLayout.CENTER);
         controls.add(footer, BorderLayout.PAGE_END);
         add(controls, BorderLayout.PAGE_END);
-        startPuzzle(0);
+        resetSelection();
+        refresh();
     }
 
     private SudokuBoard currentBoard() {
-        return puzzles.get(puzzleIndex);
+        return puzzles.get(puzzleIndex).board();
     }
 
     private int selectedDigit() {
@@ -136,9 +152,13 @@ final class SudokuPanel extends JPanel {
     private void startPuzzle(int index) {
         puzzleIndex = index;
         currentBoard().restart();
+        resetSelection();
+        saveAndRefresh();
+    }
+
+    private void resetSelection() {
         pencilMode.setSelected(false);
         grid.changeSelection(0, 0, false, false);
-        refresh();
     }
 
     void focusGrid() {
@@ -171,12 +191,27 @@ final class SudokuPanel extends JPanel {
             return;
         }
         SudokuBoard board = currentBoard();
+        boolean changed;
         if (digit == SudokuBoard.EMPTY) {
-            board.clearCell(row, column);
+            changed = board.clearCell(row, column);
         } else if (pencilMode.isSelected()) {
-            board.togglePencilMark(row, column, digit);
+            changed = board.togglePencilMark(row, column, digit);
         } else {
-            board.placeDigit(row, column, digit);
+            changed = board.placeDigit(row, column, digit);
+        }
+        if (changed) {
+            saveAndRefresh();
+        }
+    }
+
+    private void saveAndRefresh() {
+        try {
+            save.write(puzzles.get(puzzleIndex));
+            saveWarning = null;
+            status.setToolTipText(null);
+        } catch (IOException e) {
+            saveWarning = "Couldn't save this game. Check the save directory.";
+            status.setToolTipText(e.getMessage());
         }
         refresh();
     }
@@ -187,7 +222,8 @@ final class SudokuPanel extends JPanel {
         String instruction = pencilMode.isSelected()
                 ? "Select an empty cell and toggle a pencil mark."
                 : "Select a cell and enter a digit.";
-        status.setText(currentBoard().isComplete() ? "Puzzle solved!" : instruction);
+        String boardStatus = currentBoard().isComplete() ? "Puzzle solved!" : instruction;
+        status.setText(saveWarning == null ? boardStatus : saveWarning);
     }
 
     private final class GridModel extends AbstractTableModel {
