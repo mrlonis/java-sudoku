@@ -138,6 +138,21 @@ class SudokuBoardTests {
     }
 
     @Test
+    void progressCountsPlayerEntriesAndPencilMarksButNotClues() {
+        assertFalse(board.hasProgress());
+        board.placeDigit(0, 3, 1); // Ignored on a clue.
+        assertFalse(board.hasProgress());
+        board.togglePencilMark(0, 0, 2);
+        assertTrue(board.hasProgress());
+        board.clearCell(0, 0);
+        assertFalse(board.hasProgress());
+        board.placeDigit(0, 0, 8);
+        assertTrue(board.hasProgress());
+        board.restart();
+        assertFalse(board.hasProgress());
+    }
+
+    @Test
     void loadingAndRestartingLeaveOnlyTheOriginalClues() {
         assertOriginalPuzzle();
         board.placeDigit(0, 0, 7);

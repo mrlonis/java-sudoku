@@ -28,7 +28,7 @@ public final class Sudoku {
         SwingUtilities.invokeLater(() -> {
             JFrame window = new JFrame("Sudoku");
             window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            SudokuPanel game = new SudokuPanel(puzzles, save);
+            SudokuPanel game = new SudokuPanel(puzzles, save, SudokuPanel::askPlayer);
             window.setContentPane(game);
             window.setResizable(false);
             window.pack();

@@ -38,7 +38,7 @@ Check by placing a digit over a pair of pencil marks, erasing it, and undoing tw
 
 ## 7. Save and resume
 
-The game saves the active puzzle after every edit, including pencil-mark changes, erasures, and Undo. Restart and New Game also update the save so closing immediately after either action resumes the correct board. On launch, the game reopens the saved puzzle with its entries and pencil marks intact. Undo starts empty and becomes available after the first new edit.
+The game saves the active puzzle after every edit, including pencil-mark changes, erasures, and Undo. Restart and New Game also update the save so closing immediately after either action resumes the correct board. Because neither can be undone, both ask for confirmation when the current puzzle is unsolved and has entries or pencil marks. **Keep Playing** is the default choice. On launch, the game reopens the saved puzzle with its entries and pencil marks intact. Undo starts empty and becomes available after the first new edit.
 
 The versioned save identifies the puzzle by its bundled resource name, such as `second-puzzle`. Only player entries and pencil marks are stored. The game reloads clues from the bundle, resolves the ID against the current puzzle order, and derives conflicts, matches, and completion from the restored board and selection.
 

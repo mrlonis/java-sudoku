@@ -18,6 +18,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +44,8 @@ class SudokuPanelTests {
     private SudokuPanel panel;
     private JTable grid;
     private JLabel status;
+    private final List<String> prompts = new ArrayList<>();
+    private boolean discardConfirmed = true;
 
     @BeforeEach
     void openPuzzle() throws Exception {
@@ -51,7 +54,10 @@ class SudokuPanelTests {
 
     private void openPuzzle(List<Puzzle> puzzles) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            panel = new SudokuPanel(puzzles, new GameSave(saveDirectory));
+            panel = new SudokuPanel(puzzles, new GameSave(saveDirectory), (parent, action, message) -> {
+                prompts.add(action);
+                return discardConfirmed;
+            });
             grid = controls(JTable.class).findFirst().orElseThrow();
             status = controls(JLabel.class).findFirst().orElseThrow();
         });
@@ -118,6 +124,48 @@ class SudokuPanelTests {
         });
         openPuzzle();
         SwingUtilities.invokeAndWait(() -> assertFreshPuzzle(third));
+    }
+
+    @Test
+    void restartAndNewGameAskBeforeClearingProgressAndKeepItWhenDeclined() throws Exception {
+        List<String> first = readFixture("first-puzzle.txt").lines().toList();
+        List<String> second = readFixture("second-puzzle.txt").lines().toList();
+        SwingUtilities.invokeAndWait(() -> {
+            click("Restart"); // Nothing to lose on a fresh board.
+            assertEquals(List.of(), prompts);
+
+            type('8');
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            type('2');
+            discardConfirmed = false;
+            click("Restart");
+            click("New Game");
+            assertEquals(List.of("Restart", "New Game"), prompts);
+            assertEquals("8", cell(0, 0).getText());
+            assertPencilMarks(0, 1, 2);
+            assertTrue(button("Pencil").isSelected());
+            assertEquals(1, grid.getSelectedColumn());
+            assertTrue(button("Undo").isEnabled());
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("8", cell(0, 0).getText());
+            assertPencilMarks(0, 1, 2);
+            discardConfirmed = true;
+            click("Restart");
+            assertFreshPuzzle(first);
+            assertEquals(List.of("Restart", "New Game", "Restart"), prompts);
+
+            press(KeyEvent.VK_RIGHT);
+            click("Pencil");
+            type('5'); // Pencil marks alone count as progress.
+            click("New Game");
+            assertFreshPuzzle(second);
+            assertEquals(List.of("Restart", "New Game", "Restart", "New Game"), prompts);
+        });
+        openPuzzle();
+        SwingUtilities.invokeAndWait(() -> assertFreshPuzzle(second));
     }
 
     @Test
@@ -431,6 +479,7 @@ class SudokuPanelTests {
             solve(solution);
             click("New Game");
             assertFreshPuzzle(second);
+            assertEquals(List.of(), prompts); // A solved puzzle has nothing left to lose.
 
             press(KeyEvent.VK_RIGHT);
             type('4');
@@ -453,6 +502,7 @@ class SudokuPanelTests {
             assertFreshPuzzle(first);
             assertEquals(selected, cell(0, 0).getBackground());
             assertEquals(plain, cell(0, 1).getBackground());
+            assertEquals(List.of("Restart", "New Game"), prompts);
         });
     }
 

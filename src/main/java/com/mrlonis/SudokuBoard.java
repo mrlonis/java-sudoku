@@ -117,6 +117,11 @@ public final class SudokuBoard {
         }
     }
 
+    /** Returns whether the player has entered any digit or pencil mark. */
+    public boolean hasProgress() {
+        return !progress().isEmpty();
+    }
+
     List<CellState> progress() {
         List<CellState> cells = new ArrayList<>();
         for (int row = 0; row < SIZE; row++) {

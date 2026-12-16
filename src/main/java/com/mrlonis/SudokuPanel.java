@@ -16,12 +16,14 @@ import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
+import java.util.Objects;
 import java.util.StringJoiner;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
@@ -32,6 +34,7 @@ import javax.swing.border.Border;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 @SuppressWarnings("serial")
 final class SudokuPanel extends JPanel {
@@ -47,27 +50,28 @@ final class SudokuPanel extends JPanel {
     private static final Border SELECTION_RING = BorderFactory.createLineBorder(BLUE, 2);
     private static final Border NO_SELECTION = BorderFactory.createEmptyBorder(2, 2, 2, 2);
 
+    /** Asks the player whether to go ahead with an action that clears an unfinished puzzle. */
+    @FunctionalInterface
+    interface DiscardPrompt {
+        boolean confirm(Component parent, String action, String message);
+    }
+
     private final List<Puzzle> puzzles;
     private final GameSave save;
+    private final DiscardPrompt discardPrompt;
     private int puzzleIndex;
-    private String saveWarning;
+    private @Nullable String saveWarning;
     private final GridModel model = new GridModel();
-    private final JTable grid;
+    private final JTable grid = new JTable(model);
     private final JLabel status = new JLabel();
     private final JToggleButton pencilMode = new JToggleButton("Pencil");
-    private final Action undo = new AbstractAction("Undo") {
-        @Override
-        public void actionPerformed(ActionEvent event) {
-            currentBoard().undo();
-            saveAndRefresh();
-            focusGrid();
-        }
-    };
+    private final Action undo = new UndoAction();
 
-    SudokuPanel(List<Puzzle> puzzles, GameSave save) {
+    SudokuPanel(List<Puzzle> puzzles, GameSave save, DiscardPrompt discardPrompt) {
         super(new BorderLayout(0, 10));
         this.puzzles = puzzles;
         this.save = save;
+        this.discardPrompt = discardPrompt;
         puzzleIndex = Sudoku.puzzleIndex(puzzles, Sudoku.ORIGINAL_PUZZLE);
         try {
             puzzleIndex = save.resume(puzzles);
@@ -79,7 +83,6 @@ final class SudokuPanel extends JPanel {
         }
         setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
-        grid = new JTable(model);
         grid.getAccessibleContext().setAccessibleName("Sudoku grid");
         grid.setCellSelectionEnabled(true);
         grid.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -120,10 +123,21 @@ final class SudokuPanel extends JPanel {
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.META_DOWN_MASK), "undo");
         getActionMap().put("undo", undo);
-        JButton restart = button("Restart", () -> startPuzzle(puzzleIndex));
+        JButton restart = button(
+                "Restart",
+                () -> startPuzzle(
+                        puzzleIndex,
+                        "Restart",
+                        "Start this puzzle over? Your entries and pencil marks will be cleared. This can't be undone."));
         restart.setMnemonic(KeyEvent.VK_R);
         actions.add(restart);
-        JButton newGame = button("New Game", () -> startPuzzle((puzzleIndex + 1) % puzzles.size()));
+        JButton newGame = button(
+                "New Game",
+                () -> startPuzzle(
+                        (puzzleIndex + 1) % puzzles.size(),
+                        "New Game",
+                        "Move on to the next puzzle? Your entries and pencil marks on this one will be cleared."
+                                + " This can't be undone."));
         newGame.setMnemonic(KeyEvent.VK_N);
         actions.add(newGame);
 
@@ -149,7 +163,12 @@ final class SudokuPanel extends JPanel {
         return row < 0 || column < 0 ? SudokuBoard.EMPTY : currentBoard().getValue(row, column);
     }
 
-    private void startPuzzle(int index) {
+    /** Opens a fresh copy of a puzzle. Unfinished progress is cleared only if the player agrees. */
+    private void startPuzzle(int index, String action, String warning) {
+        SudokuBoard board = currentBoard();
+        if (board.hasProgress() && !board.isComplete() && !discardPrompt.confirm(this, action, warning)) {
+            return;
+        }
         puzzleIndex = index;
         currentBoard().restart();
         resetSelection();
@@ -159,6 +178,21 @@ final class SudokuPanel extends JPanel {
     private void resetSelection() {
         pencilMode.setSelected(false);
         grid.changeSelection(0, 0, false, false);
+    }
+
+    /** Shows a warning dialog whose default button keeps the current game. */
+    static boolean askPlayer(Component parent, String action, String message) {
+        Object[] options = {action, "Keep Playing"};
+        int choice = JOptionPane.showOptionDialog(
+                parent,
+                message,
+                action,
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                options,
+                options[1]);
+        return choice == 0;
     }
 
     void focusGrid() {
@@ -226,6 +260,19 @@ final class SudokuPanel extends JPanel {
         status.setText(saveWarning == null ? boardStatus : saveWarning);
     }
 
+    private final class UndoAction extends AbstractAction {
+        UndoAction() {
+            super("Undo");
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent event) {
+            currentBoard().undo();
+            saveAndRefresh();
+            focusGrid();
+        }
+    }
+
     private final class GridModel extends AbstractTableModel {
         @Override
         public int getRowCount() {
@@ -245,7 +292,10 @@ final class SudokuPanel extends JPanel {
     }
 
     private final class CellRenderer extends DefaultTableCellRenderer {
-        private final Font entryFont = grid.getFont().deriveFont(Font.PLAIN, 24f);
+        // The look and feel sets the table font. Fall back to the logical Dialog font if it didn't.
+        private final Font entryFont = Objects.requireNonNullElseGet(
+                        grid.getFont(), () -> new Font(Font.DIALOG, Font.PLAIN, 12))
+                .deriveFont(Font.PLAIN, 24f);
         private final Font clueFont = entryFont.deriveFont(Font.BOLD);
         private final JPanel pencilGrid = new JPanel(new GridLayout(3, 3));
         private final JLabel[] pencilDigits = new JLabel[SIZE];
@@ -264,7 +314,7 @@ final class SudokuPanel extends JPanel {
 
         @Override
         public Component getTableCellRendererComponent(
-                JTable table, Object value, boolean selected, boolean focused, int row, int column) {
+                JTable table, @Nullable Object value, boolean selected, boolean focused, int row, int column) {
             super.getTableCellRendererComponent(table, value, selected, focused, row, column);
             SudokuBoard board = currentBoard();
             boolean clue = board.isClue(row, column);
